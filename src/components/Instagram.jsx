@@ -405,7 +405,7 @@ export function InstagramPost({ project, state, request, isPending, activity, on
       {posts.map((p) => (
         <div className="row" key={p.accountId}>
           <span className="chip good">
-            <Check size={13} /> @{p.username} · postado em {when(p.publishedAt)}
+            <Check size={13} /> {`@${p.username} · postado em ${when(p.publishedAt)}`}
           </span>
           {p.permalink && (
             <button className="btn small" onClick={() => request("openPermalink", { url: p.permalink }).catch(() => {})}>

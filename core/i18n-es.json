@@ -552,7 +552,7 @@
   "Gerar opções de capa": "Generar opciones de portada",
   "Gerar outras opções": "Generar otras opciones",
   "Gerar palavras-chave, CTAs e DMs": "Generar palabras clave, CTAs y DMs",
-  "Gerar pautas": "Generar pautas",
+  "Gerar pautas": "Generar ideas",
   "Gerar stories do carrossel": "Generar historias del carrusel",
   "Gerar variações": "Generar variaciones",
   "Gere carrosséis pelo Claude, Gemini ou Codex": "Genera carruseles con Claude, Gemini o Codex",
@@ -1890,5 +1890,12 @@
   "Copiar exemplo": "Copiar ejemplo",
   "Ver guia passo a passo": "Ver guía paso a paso",
   "Guia passo a passo": "Guía paso a paso",
-  "Se o seletor não abrir sua foto, arraste a imagem para cá.": "Si el selector no abre tu foto, arrastra la imagen aquí."
+  "Se o seletor não abrir sua foto, arraste a imagem para cá.": "Si el selector no abre tu foto, arrastra la imagen aquí.",
+  "Voltar ao texto": "Volver al texto",
+  "Voltar ao roteiro": "Volver al guion",
+  "clique para editar": "clic para editar",
+  "Clique no card para ajustar. Use ← → para navegar.": "Haz clic en la tarjeta para ajustarla. Usa ← → para navegar.",
+  "Clique na página para ajustar. Use ← → para navegar.": "Haz clic en la página para ajustarla. Usa ← → para navegar.",
+  "Clique no slide para ajustar. Use ← → para navegar.": "Haz clic en la diapositiva para ajustarla. Usa ← → para navegar.",
+  "https://seuproduto.com.br  ou  agenda online para clínicas pequenas, R$ 49 por mês": "https://tuproducto.com  o  agenda en línea para clínicas pequeñas, US$ 9 al mes"
 }
