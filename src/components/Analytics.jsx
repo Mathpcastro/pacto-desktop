@@ -77,11 +77,11 @@ export default function Analytics({ state, request, onInstagram, onNotice }) {
     {!accounts.length ? <div className="card-box analytics-empty"><BarChart3 size={30} /><h3>Os números da sua conta, aqui</h3><p className="hint">Conecte uma conta profissional do Instagram para ver o desempenho e usar posts no Replicador.</p><button className="btn primary" onClick={onInstagram}>Conectar Instagram</button></div> : <>
       <div className="analytics-toolbar">
         <label className="fld"><span>Conta do Instagram</span><select value={account} onChange={e => setAccount(e.target.value)}>{accounts.map(a => <option key={a.id} value={a.id}>@{a.username}</option>)}</select></label>
-        <div className="seg" role="group" aria-label="Período do Analytics">{[7, 30].map(d => <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>Últimos {d} dias</button>)}</div>
+        <div className="seg" role="group" aria-label="Período do Analytics">{[7, 30].map(d => <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>{`Últimos ${d} dias`}</button>)}</div>
         <button className="btn small" disabled={loading || !account} onClick={() => load(true)}><RefreshCw size={14} />{loading ? 'Atualizando…' : 'Atualizar'}</button>
       </div>
       {error && <div className="analytics-error" role="alert"><p>{error}</p><button className="btn small" disabled={loading} onClick={() => load(true)}>Tentar novamente</button></div>}
-      {loading && !data && <div className="card-box analytics-empty" role="status"><Spinner /><p>Buscando os números de @{selected?.username}…</p></div>}
+      {loading && !data && <div className="card-box analytics-empty" role="status"><Spinner /><p>{`Buscando os números de @${selected?.username}…`}</p></div>}
       {data && <>
         <div className="analytics-stamp"><span>@{data.username} · {date(new Date(data.since * 1000).toISOString())} a {date(new Date(data.until * 1000).toISOString())} · inclui hoje (UTC)</span><span>Coleta: {new Date(data.updatedAt).toLocaleString(formatLocale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>
         <div className="analytics-stats">{[['Alcance', data.metrics.reach, 'Contas únicas no período'], ['Visitas ao perfil', data.metrics.profileViews, 'No período selecionado'], ['Contas engajadas', data.metrics.engaged, 'Contas únicas no período'], ['Seguidores', data.followers, 'Total na última coleta']].map(([label, value, hint]) => <div className="card-box" key={label}><span>{label}</span><strong>{number(value)}</strong><small>{value === null ? 'Não disponibilizado' : hint}</small></div>)}</div>

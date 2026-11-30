@@ -19,6 +19,9 @@ export function intlLocale(locale) {
   return isSpanish(locale) ? 'es-419' : 'pt-BR';
 }
 
+// " em @conta" dos passos de publicação no Instagram.
+const enAt = (at) => (at ? at.replace(/^ em /, ' en ') : '');
+
 // Frases com um pedaço variável (título do projeto, contagem). O miolo capturado não é traduzido.
 const PATTERNS = [
   [/^(\d+) para revisar$/, (n) => `${n} por revisar`],
@@ -62,6 +65,16 @@ const PATTERNS = [
   [/^Horário (\d+) da rotina$/, (n) => `Horario ${n} de la rutina`],
   [/^Horário (\d+)$/, (n) => `Horario ${n}`],
   [/^Opção de capa (\d+)$/, (n) => `Opción de portada ${n}`],
+  [/^Opção (\d+)$/, (n) => `Opción ${n}`],
+  [/^Últimos (\d+) dias$/, (n) => `Últimos ${n} días`],
+  [/^Buscando os números de @(.+)…$/, (user) => `Buscando los números de @${user}…`],
+  [/^@(.+) · postado em (.+)$/, (user, when) => `@${user} · publicado el ${when}`],
+  [/^Swipe File · (\d+) referências$/, (n) => `Swipe File · ${n} referencias`],
+  [/^Ver esta etapa na aula \(~(\d+:\d\d)\)$/, (at) => `Ver esta etapa en la clase (~${at})`],
+  [/^Conferindo o limite de posts( em @.+)?…$/, (at) => `Revisando el límite de publicaciones${enAt(at)}…`],
+  [/^Enviando (\d+) imagens( em @.+)?…$/, (n, at) => `Enviando ${n} imágenes${enAt(at)}…`],
+  [/^Montando o carrossel( em @.+)?…$/, (at) => `Armando el carrusel${enAt(at)}…`],
+  [/^Publicando( em @.+)?…$/, (at) => `Publicando${enAt(at)}…`],
   [/^Referência (\d+)$/, (n) => `Referencia ${n}`],
   [/^Remover referência (\d+)$/, (n) => `Quitar referencia ${n}`],
   [/^Remover horário (\d+)$/, (n) => `Quitar horario ${n}`],

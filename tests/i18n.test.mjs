@@ -199,3 +199,26 @@ test('every user-facing interface string has a Spanish translation', () => {
   assert.equal(catalog['Novo carrossel'], 'Nuevo carrusel');
   assert.doesNotMatch(Object.values(catalog).join('\n'), /—|vosotros/);
 });
+
+test('restos em português das telas de texto, capa, publicação, analytics e biblioteca saem em espanhol', () => {
+  const es = (s) => translateUi('es', s);
+  assert.equal(es('Opção 2'), 'Opción 2');
+  assert.equal(es('Voltar ao texto'), 'Volver al texto');
+  assert.equal(es('Voltar ao roteiro'), 'Volver al guion');
+  assert.equal(es('7 cards'), '7 tarjetas');
+  assert.equal(es('clique para editar'), 'clic para editar');
+  assert.equal(es('Clique no card para ajustar. Use ← → para navegar.'), 'Haz clic en la tarjeta para ajustarla. Usa ← → para navegar.');
+  assert.equal(es('Últimos 7 dias'), 'Últimos 7 días');
+  assert.equal(es('Buscando os números de @marca…'), 'Buscando los números de @marca…');
+  assert.equal(es('@marca · postado em 30/11/26, 3:01'), '@marca · publicado el 30/11/26, 3:01');
+  assert.equal(es('Swipe File · 500 referências'), 'Swipe File · 500 referencias');
+  assert.equal(es('Ver esta etapa na aula (~0:26)'), 'Ver esta etapa en la clase (~0:26)');
+  assert.equal(es('Conferindo o limite de posts em @marca…'), 'Revisando el límite de publicaciones en @marca…');
+  assert.equal(es('Enviando 4 imagens em @marca…'), 'Enviando 4 imágenes en @marca…');
+  assert.equal(es('Montando o carrossel em @marca…'), 'Armando el carrusel en @marca…');
+  assert.equal(es('Publicando em @marca…'), 'Publicando en @marca…');
+  assert.equal(es('Gerar pautas'), 'Generar ideas');
+  assert.equal(es('nome@exemplo.com'), 'nombre@ejemplo.com');
+  // Em português nada muda.
+  for (const s of ['Opção 2', 'Voltar ao texto', 'Últimos 7 dias', 'Montando o carrossel em @marca…']) assert.equal(translateUi('pt-BR', s), s);
+});

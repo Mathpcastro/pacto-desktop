@@ -549,8 +549,7 @@ export default function Studio({ project, state, request, pending, activity, onB
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           />
           <small aria-live="polite">
-            {statusText} · {doc ? FORMAT_LABEL[format] : STYLE_SHORT[project.style || "ia"]} · {slides.length} {unit}
-            {slides.length === 1 ? "" : "s"}
+            {statusText} · {doc ? FORMAT_LABEL[format] : STYLE_SHORT[project.style || "ia"]} · {`${slides.length} ${unit}${slides.length === 1 ? "" : "s"}`}
           </small>
         </div>
         <span className="spacer" />
@@ -683,7 +682,7 @@ export default function Studio({ project, state, request, pending, activity, onB
                   <div className="outline-head">
                     <h2>Roteiro</h2>
                     <span className="hint">
-                      {slides.length} {unit}s{project.architecture ? ` · ${project.architecture}` : ""} · clique para editar
+                      {`${slides.length} ${unit}s`}{project.architecture ? <> · {project.architecture}</> : null} · {"clique para editar"}
                     </span>
                   </div>
                   {drafts.map((d, i) => (
@@ -738,7 +737,7 @@ export default function Studio({ project, state, request, pending, activity, onB
                       <span className="frame">
                         <img src={o.image} alt={`Opção de capa ${i + 1}`} />
                       </span>
-                      Opção {i + 1}
+                      {`Opção ${i + 1}`}
                     </button>
                   ))}
                   {busy && project.status === "generating" && (
@@ -754,7 +753,7 @@ export default function Studio({ project, state, request, pending, activity, onB
                     <Sparkles size={15} /> {project.coverOptions?.length ? "Gerar outras opções" : "Gerar opções"}
                   </button>
                   <button className="ghost-btn" onClick={() => go("texto")}>
-                    Voltar ao {doc ? "roteiro" : "texto"}
+                    {doc ? "Voltar ao roteiro" : "Voltar ao texto"}
                   </button>
                 </div>
                 <p className="hint">{template ? "As opções saem na hora e não gastam o limite da sua conta." : "A capa escolhida vira a referência de estilo dos outros cards."}</p>

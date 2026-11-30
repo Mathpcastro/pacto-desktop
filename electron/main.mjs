@@ -31,7 +31,7 @@ import { generationSkills } from '../core/generation-skills.mjs';
 import { startControl } from '../core/control.mjs';
 import { cliInfo, installCli } from './cli-install.mjs';
 import { normalizeLocale, translateUi } from '../core/i18n.mjs';
-import { PRIVACY_URL, TERMS_URL } from '../core/license.mjs';
+import { PRIVACY_URL, PRIVACY_URL_ES, TERMS_URL, TERMS_URL_ES } from '../core/license.mjs';
 import { LicenseService } from './license.mjs';
 import { ReferenceLibrary } from './reference-library.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -259,7 +259,7 @@ app.whenReady().then(async()=>{
     if(action==='licenseStatus')return licenseService.status();
     if(action==='activateLicense')return licenseService.activateLicense(args);
     if(action==='revalidateLicense')return licenseService.revalidateLicense();
-    if(action==='openLicenseLink'){const url=args?.which==='termos'?TERMS_URL:args?.which==='privacidade'?PRIVACY_URL:null;if(!url)throw new Error('Link da licença inválido.');await shell.openExternal(url);return {ok:true};}
+    if(action==='openLicenseLink'){const es=runtime?.locale?.()==='es';const url=args?.which==='termos'?(es?TERMS_URL_ES:TERMS_URL):args?.which==='privacidade'?(es?PRIVACY_URL_ES:PRIVACY_URL):null;if(!url)throw new Error('Link da licença inválido.');await shell.openExternal(url);return {ok:true};}
     try{
       const result=await runtime.request(action,args);
       if(action==='importReference'){
