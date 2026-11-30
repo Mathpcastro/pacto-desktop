@@ -30,7 +30,7 @@ import { readPage, captureProductPage } from './page.mjs';
 import { generationSkills } from '../core/generation-skills.mjs';
 import { startControl } from '../core/control.mjs';
 import { cliInfo, installCli } from './cli-install.mjs';
-import { translateUi } from '../core/i18n.mjs';
+import { normalizeLocale, translateUi } from '../core/i18n.mjs';
 import { PRIVACY_URL, TERMS_URL } from '../core/license.mjs';
 import { LicenseService } from './license.mjs';
 import { ReferenceLibrary } from './reference-library.mjs';
@@ -140,7 +140,9 @@ app.whenReady().then(async()=>{
   const userData=app.getPath('userData');const secrets=createSecrets(userData);licenseService=new LicenseService({store:secrets,userData,appVersion:app.getVersion()});
   setInterval(()=>{void licenseService?.status().catch(()=>{});},60*60*1000).unref?.();
   startupStage = 'biblioteca local';
-  const profiles=await new Profiles(join(userData,'library')).init();const store=await profiles.store();
+  // Instalação nova com o sistema em espanhol (es-*) abre o app e o carrossel em espanhol. Biblioteca existente não muda.
+  const systemLanguage=normalizeLocale(app.getPreferredSystemLanguages?.()[0]||app.getLocale());
+  const profiles=await new Profiles(join(userData,'library'),{language:systemLanguage}).init();const store=await profiles.store();
   startupStage = 'recursos do app';
   const knowledge=await loadKnowledge(join(root,'resources','pacto'));
   const references=new ReferenceLibrary(join(userData,'reference-packs'));

@@ -41,7 +41,8 @@ function readPreferences() {
       theme: ["light", "dark"].includes(saved.theme) ? saved.theme : legacyTheme === "dark" ? "dark" : DEFAULT_PREFERENCES.theme,
       palette: PALETTES.some(([id]) => id === saved.palette) ? saved.palette : DEFAULT_PREFERENCES.palette,
       scale: [100, 105, 110, 115, 120, 125].includes(saved.scale) ? saved.scale : DEFAULT_PREFERENCES.scale,
-      language: saved.language === "es" ? "es" : "pt-BR",
+      // Sem idioma salvo (instalação nova), a tela segue a biblioteca: sistema em espanhol abre em espanhol.
+      language: ["es", "pt-BR"].includes(saved.language) ? saved.language : undefined,
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };
@@ -249,7 +250,9 @@ export default function App() {
   useDomLocale(preferences.language);
   useEffect(() => {
     if (!available || loading || !state.settings) return undefined;
-    if ((state.settings.language === "es" ? "es" : "pt-BR") === preferences.language) return undefined;
+    const saved = state.settings.language === "es" ? "es" : "pt-BR";
+    if (!preferences.language) return void set({ language: saved });
+    if (saved === preferences.language) return undefined;
     request("saveSettings", { language: preferences.language }).catch(() => {});
     return undefined;
   }, [available, loading, preferences.language, state.settings?.language, state.profileId]);

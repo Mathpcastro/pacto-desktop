@@ -10,7 +10,8 @@ export const MAIN_PROFILE='principal';
 const MAX_PROFILES=30;
 function profileName(value){const name=text(String(value??''),60).trim();if(!name)throw new Error('Dê um nome ao perfil.');return name;}
 export class Profiles {
-  constructor(root){this.root=resolve(root);this.stores=new Map();this.index={active:MAIN_PROFILE,profiles:[]};}
+  // language: idioma da tela de uma instalação nova (ex.: sistema em espanhol). Perfis criados depois herdam o idioma do perfil ativo.
+  constructor(root,{language}={}){this.root=resolve(root);this.language=language;this.stores=new Map();this.index={active:MAIN_PROFILE,profiles:[]};}
   async init(){
     await mkdir(this.root,{recursive:true});
     try{const saved=JSON.parse(await readFile(join(this.root,'profiles.json'),'utf8'));if(Array.isArray(saved.profiles))this.index=saved;}
@@ -25,9 +26,9 @@ export class Profiles {
   find(id){validId(id);const p=this.index.profiles.find(p=>p.id===id);if(!p)throw new Error('Perfil não encontrado.');return p;}
   folder(id){return id===MAIN_PROFILE?this.root:join(this.root,'profiles',id);}
   // Cada perfil abre a própria Store uma vez e fica em memória.
-  async store(id=this.index.active){
+  async store(id=this.index.active,{language=this.language}={}){
     this.find(id);
-    if(!this.stores.has(id))this.stores.set(id,new Store(this.folder(id)).init().catch(error=>{this.stores.delete(id);throw error;}));
+    if(!this.stores.has(id))this.stores.set(id,new Store(this.folder(id),{language}).init().catch(error=>{this.stores.delete(id);throw error;}));
     return this.stores.get(id);
   }
   async allPersonas(){
@@ -40,7 +41,8 @@ export class Profiles {
   async create(name){
     if(this.index.profiles.length>=MAX_PROFILES)throw new Error(`Use até ${MAX_PROFILES} perfis.`);
     const profile={id:randomUUID(),name:profileName(name),createdAt:new Date().toISOString()};
-    this.index.profiles.push(profile);await this.persist();await this.store(profile.id);return structuredClone(profile);
+    const language=(await this.store()).data.settings?.language;
+    this.index.profiles.push(profile);await this.persist();await this.store(profile.id,{language});return structuredClone(profile);
   }
   async rename(id,name){const p=this.find(id);p.name=profileName(name);await this.persist();return structuredClone(p);}
   async setActive(id){this.find(id);await this.store(id);this.index.active=id;await this.persist();return id;}
