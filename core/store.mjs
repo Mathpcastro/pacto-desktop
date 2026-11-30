@@ -149,7 +149,8 @@ export const FEEDBACK_AREAS=['texto','visual','geral'];
 // Contas do Instagram padrão deste perfil (a chave e a lista de contas do Composio ficam fora da biblioteca).
 const emptyInstagram=()=>({defaults:[]});
 export class Store {
-  constructor(root){this.root=resolve(root);this.blobs=new Map();this.data={profile:null,personas:[],activePersonaId:null,projects:[],ideas:[],media:emptyMedia(),feedback:[],instagram:emptyInstagram(),settings:defaultSettings(),onboarding:{brand:emptyInterview(),design:emptyInterview()}};this.queue=Promise.resolve();}
+  // language: idioma da tela só para uma biblioteca nova (sem state.json nem cópia); quem já tem biblioteca não muda.
+  constructor(root,{language}={}){this.root=resolve(root);this.blobs=new Map();this.initialLanguage=language==='es'?'es':null;this.data={profile:null,personas:[],activePersonaId:null,projects:[],ideas:[],media:emptyMedia(),feedback:[],instagram:emptyInstagram(),settings:defaultSettings(),onboarding:{brand:emptyInterview(),design:emptyInterview()}};this.queue=Promise.resolve();}
   async init(){
     await mkdir(join(this.root,'images'),{recursive:true});await mkdir(join(this.root,BLOB_DIR),{recursive:true});
     const file=join(this.root,'state.json');
@@ -158,6 +159,7 @@ export class Store {
       if(!raw){
         const backup=await readOptional(join(this.root,STATE_BACKUP));
         if(backup)this.data=parseState(backup);
+        else if(this.initialLanguage)this.data.settings.language=this.initialLanguage;
       }else{
         try{this.data=parseState(raw);}
         catch{

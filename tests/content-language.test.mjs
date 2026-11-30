@@ -56,3 +56,30 @@ test('content requests use the carousel language while app-level requests keep t
   assert.equal(calls.at(-1).locale,'pt-BR');assert.doesNotMatch(calls.at(-1).prompt,/IDIOMA DE SAÍDA|OUTPUT LANGUAGE/);
   assert.equal(store.state().settings.contentLanguage,'pt-PT');
 });
+
+test('a new install on a Spanish system opens in Spanish; existing libraries and Portuguese systems do not change',async t=>{
+  const { Profiles } = await import('../core/profiles.mjs');
+  const { writeFile, unlink } = await import('node:fs/promises');
+  const dir=async()=>{const root=await mkdtemp(join(tmpdir(),'carrossell-first-run-'));t.after(()=>rm(root,{recursive:true,force:true}));return root;};
+  // Instalação nova, sistema es-MX: tela, carrossel e título padrão em espanhol.
+  const fresh=await dir();const es=await new Profiles(fresh,{language:'es'}).init(),esStore=await es.store();
+  assert.equal(esStore.state().settings.language,'es');
+  const runtime=new Runtime({store:esStore,profiles:es,knowledge:loadKnowledge(),dialogs:{render},codex:{status:{account:{connected:true}},cancel:async()=>{},run:async()=>({text:'{}',images:[]})}});
+  assert.equal(runtime.locale(),'es');assert.equal(runtime.defaultContentLanguage(),'es');
+  const first=await esStore.createProject({title:'',brief:'b'});assert.equal(first.language,'es');assert.equal(first.title,'Nuevo carrusel');
+  // Reabrir continua em espanhol; um perfil novo herda o idioma do perfil ativo.
+  assert.equal((await (await new Profiles(fresh).init()).store()).state().settings.language,'es');
+  const other=await es.create('Cliente');assert.equal((await es.store(other.id)).state().settings.language,'es');
+  // Sem a opção, ou com sistema em português ou outro idioma: tudo como antes.
+  for(const language of [undefined,'pt-BR','en','pt-PT']){const s=await (await new Profiles(await dir(),{language}).init()).store();assert.equal(s.state().settings.language,'pt-BR');assert.equal((await s.createProject({title:'',brief:'b'})).language,'pt-BR');}
+  const pt=await new Profiles(await dir()).init();assert.equal((await pt.store((await pt.create('Outro')).id)).state().settings.language,'pt-BR');
+  // Quem já tem biblioteca não muda, mesmo com o sistema em espanhol (com idioma salvo ou de antes da 1.11).
+  const used=await dir();await (await new Store(used).init()).createProject({title:'Antigo',brief:'b'});
+  const reopened=await (await new Profiles(used,{language:'es'}).init()).store();
+  assert.equal(reopened.state().settings.language,'pt-BR');assert.equal((await reopened.createProject({title:'',brief:'b'})).language,'pt-BR');
+  const legacy=await dir();await writeFile(join(legacy,'state.json'),JSON.stringify({profile:null,projects:[],settings:{weeklyGoal:5}}));
+  assert.equal((await new Store(legacy,{language:'es'}).init()).state().settings.language,'pt-BR');
+  // Biblioteca recuperada só pela cópia de segurança também mantém o idioma dela.
+  const restored=await dir();await new Store(restored).init();await unlink(join(restored,'state.json'));
+  assert.equal((await new Store(restored,{language:'es'}).init()).state().settings.language,'pt-BR');
+});
