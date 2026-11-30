@@ -1,6 +1,9 @@
 export const TERMS_VERSION = '2026-11-12-draft-1';
 export const TERMS_URL = 'https://carrosseisquevendem.com.br/termos';
 export const PRIVACY_URL = 'https://carrosseisquevendem.com.br/privacidade';
+// Tela em espanhol: tradução fiel dos mesmos textos.
+export const TERMS_URL_ES = 'https://carrosseisquevendem.com.br/es/terminos';
+export const PRIVACY_URL_ES = 'https://carrosseisquevendem.com.br/es/privacidad';
 export const LICENSE_API_URL = 'https://carrossell-license.carrossell-matheus.workers.dev';
 export const LICENSE_TOKEN_DAYS = 30;
 export const LICENSE_GRACE_DAYS = 14;

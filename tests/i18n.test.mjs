@@ -218,6 +218,7 @@ test('restos em português das telas de texto, capa, publicação, analytics e b
   assert.equal(es('Montando o carrossel em @marca…'), 'Armando el carrusel en @marca…');
   assert.equal(es('Publicando em @marca…'), 'Publicando en @marca…');
   assert.equal(es('Gerar pautas'), 'Generar ideas');
+  assert.equal(es('nome@exemplo.com'), 'nombre@ejemplo.com');
   // Em português nada muda.
   for (const s of ['Opção 2', 'Voltar ao texto', 'Últimos 7 dias', 'Montando o carrossel em @marca…']) assert.equal(translateUi('pt-BR', s), s);
 });
