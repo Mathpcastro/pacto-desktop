@@ -1,6 +1,6 @@
 // Execução explícita via Electron. O token entra só por stdin e fica cifrado
 // numa pasta temporária até o fim da prova. Não usa conta nem API do Instagram.
-import { app } from 'electron';
+import { app, protocol } from 'electron';
 import { createInterface } from 'node:readline';
 import { rm } from 'node:fs/promises';
 import { mkdtempSync } from 'node:fs';
@@ -13,11 +13,13 @@ import { Autopilot } from '../core/autopilot.mjs';
 import { AutopilotStore } from '../core/autopilot-store.mjs';
 import { loadKnowledge } from '../core/knowledge.mjs';
 import { createSecrets } from '../electron/secrets.mjs';
-import { createRenderer } from '../electron/render.mjs';
+import { createRenderer, RENDER_SCHEME } from '../electron/render.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const temp=mkdtempSync(join(tmpdir(),'carrossell-telegram-live-'));
 app.setPath('userData',temp);app.setName('Carrossell · teste Telegram');
+// Mesmo registro do app: o card é montado pela memória em carrossell-render://.
+protocol.registerSchemesAsPrivileged([{scheme:RENDER_SCHEME,privileges:{standard:true,secure:true}}]);
 app.whenReady().then(async()=>{
 const profiles=await new Profiles(join(temp,'lib')).init(),store=await profiles.store();
 await store.saveProfile({brand:'Carrossell · teste técnico',brandContext:'Teste de envio e aprovação pelo Telegram, sem publicação no Instagram.',designKit:'Fundo claro e títulos verdes.'});

@@ -25,7 +25,7 @@ import { startUpdates } from './updater.mjs';
 import { createTray } from './tray.mjs';
 import { Notices, NOTICES_URL } from '../core/notices.mjs';
 import { configureIdentity } from './identity.mjs';
-import { createRenderer } from './render.mjs';
+import { createRenderer, RENDER_SCHEME } from './render.mjs';
 import { readPage, captureProductPage } from './page.mjs';
 import { generationSkills } from '../core/generation-skills.mjs';
 import { startControl } from '../core/control.mjs';
@@ -35,7 +35,7 @@ import { PRIVACY_URL, PRIVACY_URL_ES, TERMS_URL, TERMS_URL_ES } from '../core/li
 import { LicenseService } from './license.mjs';
 import { ReferenceLibrary } from './reference-library.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-protocol.registerSchemesAsPrivileged([{scheme:'carrossell-ref',privileges:{standard:true,secure:true}}]);
+protocol.registerSchemesAsPrivileged([{scheme:'carrossell-ref',privileges:{standard:true,secure:true}},{scheme:RENDER_SCHEME,privileges:{standard:true,secure:true}}]);
 // 0.2.1 identifies itself as pacto-desktop, including the packaged Windows app.
 // Pin that historical directory before changing the commercial display name.
 configureIdentity(app,process.env.PACTO_USER_DATA);
