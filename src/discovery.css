@@ -132,6 +132,7 @@
     .topbar .cmd-btn { padding: 7px; }
     .topbar .cmd-btn kbd { display: none; }
     .topbar .spacer { display: none; }
+    .topbar .top-actions { gap: 9px; }
     .topbar .avatar-btn { width: 30px; height: 30px; }
     .home-page,.radar-content { padding: 28px 20px 48px; gap: 25px; }
     .radar-heading { padding: 25px 20px 0; }

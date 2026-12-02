@@ -460,17 +460,20 @@ export default function App() {
                   </button>
                 </nav>
               )}
-              <span className="spacer" />
-              {setupComplete && available && <InstagramButton composio={state.composio} onOpen={() => setIgOpen(true)} />}
-              {setupComplete && available && (
-                <button className="cmd-btn" aria-label="Abrir comandos" onClick={() => setPalette(true)}>
-                  <Search size={15} />
-                  <span className="label">Buscar ou fazer algo</span>
-                  <kbd>Ctrl K</kbd>
-                </button>
-              )}
-              {setupComplete && available && <NoticeBell notices={state.notices} request={request} onGo={goNotice} />}
-              {available && accountMenu}
+              {/* Ações da direita num bloco só: se a janela for estreita e a barra quebrar em duas
+                  linhas, o bloco continua encostado à direita e o menu do avatar cabe na janela. */}
+              <div className="top-actions">
+                {setupComplete && available && <InstagramButton composio={state.composio} onOpen={() => setIgOpen(true)} />}
+                {setupComplete && available && (
+                  <button className="cmd-btn" aria-label="Abrir comandos" onClick={() => setPalette(true)}>
+                    <Search size={15} />
+                    <span className="label">Buscar ou fazer algo</span>
+                    <kbd>Ctrl K</kbd>
+                  </button>
+                )}
+                {setupComplete && available && <NoticeBell notices={state.notices} request={request} onGo={goNotice} />}
+                {available && accountMenu}
+              </div>
             </header>
           )}
           <div style={editing ? { display: "contents" } : undefined}>

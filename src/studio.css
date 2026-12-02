@@ -113,6 +113,9 @@
     font: 700 13px/20px var(--ui); text-align: center;
   }
   .spacer { flex: 1; }
+  .top-actions { margin-left: auto; display: flex; align-items: center; gap: inherit; }
+  /* O menu do avatar nunca passa da largura da janela, mesmo com texto em 125%. */
+  .topbar .account-popover { max-width: min(340px, calc(100vw / var(--app-zoom, 1) - 24px)); }
   .cmd-btn {
     display: inline-flex; align-items: center; gap: 10px;
     border: 1px solid var(--line); background: var(--paper);
