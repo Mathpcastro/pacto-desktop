@@ -460,3 +460,9 @@ Aviso de novidades ainda não publicado: aguarda confirmação do usuário. `lic
 [[71 - Release Carrossell 1.15.1]] corrige o erro em **Gerar o texto** da 1.15.0. Carrossel completo de Arte com IA verificado no Windows, da geração ao ZIP.
 Os seis jobs do CI passaram no run `45406309173`. Latest, feeds, downloads e SHA-512 de Windows e Linux conferidos.
 Aviso **Volte a gerar texto no Estúdio** publicado no sino para a 1.15.1.
+
+## 02/12/2026 — Release 1.15.4 publicada
+
+[[75 - Release Carrossell 1.15.4]] corrige o menu do avatar que abria cortado à esquerda quando a barra do topo quebrava (tela vertical no Mac, texto maior). As ações da direita agora ficam num bloco sempre encostado à direita.
+Os seis jobs do CI passaram no run `46925709207`. Latest, três feeds, downloads e SHA-512 de Windows e Linux conferidos.
+Aviso **Menu da sua conta abre inteiro em telas estreitas** publicado no sino para a 1.15.4. Pendente: atualizar `ui-phases.mjs` e `renderer-regression.mjs` (tela de provedor e pedido de licença).
