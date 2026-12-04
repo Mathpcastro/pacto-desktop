@@ -23,7 +23,7 @@ async function setup(t, reply) {
   const calls = [];
   const gateway = new GatewayClient({ secrets, fetch: async (url, init = {}) => {
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body;
-    calls.push({ url, auth: init.headers?.Authorization, body });
+    calls.push({ url, auth: init.headers?.Authorization, headers: init.headers, body });
     return reply({ url, body, n: calls.length });
   } });
   const codexCalls = [];
@@ -122,4 +122,15 @@ test('runtime salva, testa e desliga o gateway sem devolver a chave', async t =>
   const off = await runtime.request('useGateway', { enabled: false });
   assert.equal(off.gateway.enabled, false);
   assert.equal(off.account.label, 'ChatGPT · plus');
+});
+
+test('OpenCode: cada pedido leva x-opencode-session e o nome do app no User-Agent', async t => {
+  const { gateway, calls } = await setup(t, () => json({ choices: [{ message: { content: '{"title":"ok"}' } }] }));
+  await gateway.save({ url: 'https://opencode.ai/inference/go/openai/v1', model: 'deepseek-v4.1-flash', key: KEY });
+  await gateway.run({ prompt: 'Escreva', outputSchema: SCHEMA });
+  await gateway.run({ prompt: 'Escreva', outputSchema: SCHEMA });
+  assert.equal(calls[0].url, 'https://opencode.ai/inference/go/openai/v1/chat/completions');
+  assert.match(calls[0].headers['x-opencode-session'], /^ses_[0-9a-f]{32}$/);
+  assert.equal(calls[0].headers['User-Agent'], 'Carrossell');
+  assert.notEqual(calls[0].headers['x-opencode-session'], calls[1].headers['x-opencode-session']);
 });

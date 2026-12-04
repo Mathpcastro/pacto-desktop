@@ -6,8 +6,8 @@ import { Spinner } from "../ui.jsx";
 // Gateway próprio no padrão OpenAI (OpenRouter, OpenCode, LiteLLM...). Opcional: o ChatGPT segue como padrão.
 const EXAMPLES = [
   ["OpenRouter", "https://openrouter.ai/api/v1"],
-  ["OpenCode Go (plano)", "https://opencode.ai/zen/go/v1"],
-  ["OpenCode Zen", "https://opencode.ai/zen/v1"],
+  ["OpenCode Go (plano)", "https://opencode.ai/inference/go/openai/v1"],
+  ["OpenCode Zen", "https://opencode.ai/inference/openai/v1"],
 ];
 
 export function GatewayMenuSection({ gateway, onOpen }) {
