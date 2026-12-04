@@ -10,6 +10,9 @@ export const LICENSE_GRACE_DAYS = 14;
 export const LICENSE_MAX_DEVICES = 3;
 export const LICENSE_MIGRATION_START = '2026-11-12T00:00:00-03:00';
 export const LICENSE_MIGRATION_UNTIL = '2027-01-11T00:00:00-03:00';
+// Licença cancelada por reembolso ou contestação: o app confere com o servidor no máximo uma vez por dia.
+export const LICENSE_CHECK_HOURS = 24;
+export const LICENSE_REVOKED_MESSAGE = 'Esta licença foi cancelada por reembolso ou contestação da compra. Se acha que é um engano, fale com o suporte.';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -87,6 +90,11 @@ export function needsRevalidation(now, expiresAt) {
   return !Number.isFinite(expires) || millis(now) >= expires;
 }
 
+export function needsDailyCheck(now, checkedAt) {
+  const checked = millis(checkedAt);
+  return !Number.isFinite(checked) || millis(now) - checked >= LICENSE_CHECK_HOURS * 60 * 60 * 1000;
+}
+
 export function inGrace(now, expiresAt, graceUntil) {
   const current = millis(now);
   const expires = millis(expiresAt);
@@ -124,6 +132,7 @@ export function parseLicenseStatus(value, now = Date.now()) {
 
 export function warningMessageKind(value, now = Date.now()) {
   const status = parseLicenseStatus(value, now);
+  if (status.code === 'license_revoked') return 'license_revoked';
   if (status.code === 'device_limit') return 'device_limit';
   if (status.code === 'rate_limited') return 'rate_limited';
   if (status.code === 'storage_unavailable') return 'storage_unavailable';
@@ -142,7 +151,7 @@ export function graceUntilFor(expiresAt) {
 
 const publicLicenseCodes = new Set([
   'activated', 'not_activated', 'activation_failed', 'revalidation_failed',
-  'offline', 'storage_unavailable', 'not_found', 'device_limit', 'rate_limited', 'revoked',
+  'offline', 'storage_unavailable', 'not_found', 'device_limit', 'rate_limited', 'revoked', 'license_revoked',
 ]);
 
 export function licenseControlStatus(value) {

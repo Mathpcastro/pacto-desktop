@@ -22,7 +22,7 @@ import { rhythm } from "../core/rhythm.mjs";
 import { Spinner, usePopover } from "./ui.jsx";
 import { setLocale, useDomLocale } from "./i18n.js";
 import brandMark from "./assets/brand-mark.svg";
-import { parseLicenseStatus, warningMessageKind } from "../core/license.mjs";
+import { LICENSE_REVOKED_MESSAGE, parseLicenseStatus, warningMessageKind } from "../core/license.mjs";
 import LicenseDialog, { ACTIVATION_ERRORS } from "./components/LicenseDialog.jsx";
 
 const DEFAULT_PREFERENCES = { theme: "light", palette: "carrossell", scale: 100, language: "pt-BR" };
@@ -115,6 +115,7 @@ export default function App() {
     grace: "Não foi possível revalidar. Você está no período de graça e o app continua funcionando.",
     revalidation_required: "A licença precisa de nova validação. Conecte-se à internet quando puder; o app continua funcionando.",
     revalidation_failed: "Não foi possível revalidar agora. Tente novamente com a internet disponível; o app continua funcionando.",
+    license_revoked: LICENSE_REVOKED_MESSAGE,
   };
   const radarOpen = ["ideas", "review", "pilot"].includes(view);
   const editing = view === "studio" && project;
@@ -138,7 +139,13 @@ export default function App() {
     }).catch(() => {
       if (active) setLicenseStatus(parseLicenseStatus({ activated: false, code: "offline" }));
     });
-    return () => { active = false; };
+    // Com o app aberto por dias, a licença é conferida de novo (o servidor só é chamado uma vez por dia).
+    const timer = setInterval(() => {
+      window.pacto.request("licenseStatus").then((value) => {
+        if (active) setLicenseStatus(parseLicenseStatus(value));
+      }).catch(() => {});
+    }, 15 * 60 * 1000);
+    return () => { active = false; clearInterval(timer); };
   }, []);
   const openLicenseLink = (which) => {
     window.pacto?.request("openLicenseLink", { which }).catch(() => {});
@@ -507,6 +514,16 @@ export default function App() {
             )}
           </div>
           {body}
+          {licenseKind === "license_revoked" && (
+            <div className="license-block" role="alertdialog" aria-modal="true" aria-labelledby="license-block-title">
+              <div className="license-block-card">
+                <AlertCircle size={28} />
+                <h2 id="license-block-title">Licença cancelada</h2>
+                <p>{LICENSE_REVOKED_MESSAGE}</p>
+                <button className="btn" onClick={() => setLicenseOpen(true)}>Ativar com outro e-mail</button>
+              </div>
+            </div>
+          )}
           {licenseOpen && <LicenseDialog onClose={() => setLicenseOpen(false)} onStatus={setLicenseStatus} openLink={openLicenseLink} />}
         </div>
         {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}

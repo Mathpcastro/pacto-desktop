@@ -233,6 +233,8 @@ test('todas as strings de licença da interface têm tradução em espanhol', as
     'Ativar licença', 'Informe o e-mail usado na compra. A primeira ativação precisa de internet.', 'E-mail da compra',
     'Li e aceito os Termos de Uso e o Aviso de Privacidade', 'Termos de Uso', 'Aviso de Privacidade',
     'Abrir ativação', 'Tentar novamente', 'Ativando…', 'Ativar', 'Fechar',
+    'Licença cancelada', 'Ativar com outro e-mail',
+    'Esta licença foi cancelada por reembolso ou contestação da compra. Se acha que é um engano, fale com o suporte.',
   ];
   for (const phrase of visible) assert.equal(typeof catalog[phrase], 'string', `Falta tradução: ${phrase}`);
 });

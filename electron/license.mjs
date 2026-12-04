@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  LICENSE_API_URL, TERMS_VERSION, graceUntilFor, maskLicenseEmail, needsRevalidation, parseLicenseTokenPayload,
+  LICENSE_API_URL, TERMS_VERSION, graceUntilFor, maskLicenseEmail, needsDailyCheck, needsRevalidation, parseLicenseTokenPayload,
   normalizeLicenseEmail, parseLicenseStatus, validLicenseAcceptance,
 } from '../core/license.mjs';
 
 const initialState = () => ({ activated: false, expiresAt: null, graceUntil: null,
-  termsVersion: null, acceptedAt: null, emailMasked: null, code: 'not_activated' });
+  termsVersion: null, acceptedAt: null, emailMasked: null, code: 'not_activated', checkedAt: null });
 
 function localApiOverride(value) {
   if (typeof value !== 'string') return null;
@@ -35,6 +35,7 @@ export class LicenseService {
     this.state = null;
     this.deviceHash = sha256(store.installId());
     this.revalidationTask = null;
+    this.lastDailyAttempt = 0;
     this.stateSaveTask = Promise.resolve();
   }
 
@@ -90,6 +91,7 @@ export class LicenseService {
     }
 
     const { response, body } = result;
+    if (body?.code === 'license_revoked') return this.#revoke();
     const patch = response.ok
       ? await this.#acceptToken(body, context)
       : { code: body?.code || fallbackCode };
@@ -117,7 +119,7 @@ export class LicenseService {
     } catch {
       return { code: 'storage_unavailable' };
     }
-    return { activated: true, expiresAt, graceUntil,
+    return { activated: true, expiresAt, graceUntil, checkedAt: new Date(this.now()).toISOString(),
       termsVersion: claims.terms_version, acceptedAt: acceptedAt || claims.accepted_at,
       emailMasked: email ? maskLicenseEmail(email) : oldState?.emailMasked || null,
       code: body.code || 'activated' };
@@ -127,7 +129,35 @@ export class LicenseService {
     const state = await this.#readState();
     const token = await this.store.getLicense();
     if (token && needsRevalidation(this.now(), state.expiresAt)) await this.revalidateLicense();
+    else if (token && state.activated && needsDailyCheck(this.now(), state.checkedAt)) await this.#dailyCheck(token);
     return this.#publicStatus();
+  }
+
+  // Bloqueia só quando o servidor diz que a compra foi reembolsada ou contestada.
+  async isRevoked() {
+    return (await this.#readState()).code === 'license_revoked';
+  }
+
+  async #revoke() {
+    try { await this.store.setLicense(''); } catch { /* o estado abaixo já bloqueia */ }
+    await this.#saveState({ activated: false, expiresAt: null, graceUntil: null, code: 'license_revoked',
+      checkedAt: new Date(this.now()).toISOString() });
+    return this.#publicStatus();
+  }
+
+  // Conferência diária silenciosa: sem internet ou com outra recusa, nada muda e o aviso não aparece.
+  async #dailyCheck(token) {
+    if (this.revalidationTask) return this.revalidationTask;
+    if (this.lastDailyAttempt && this.now() - this.lastDailyAttempt < 60 * 60 * 1000) return null;
+    this.lastDailyAttempt = this.now();
+    let result;
+    try { result = await this.#call('/license/revalidate', { token, device_hash: this.deviceHash, app_version: this.appVersion }); }
+    catch { return null; }
+    const { response, body } = result;
+    if (body?.code === 'license_revoked') return this.#revoke();
+    const patch = response.ok && body?.ok ? await this.#acceptToken(body, { oldState: await this.#readState() }) : null;
+    await this.#saveState(patch && patch.activated ? patch : { checkedAt: new Date(this.now()).toISOString() });
+    return null;
   }
 
   async activateLicense({ email, accepted, termsVersion, acceptedAt } = {}) {
