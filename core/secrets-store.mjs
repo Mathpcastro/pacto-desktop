@@ -25,5 +25,10 @@ export function createSecretStore(userData,encryption){
     hasTelegramToken:()=>Boolean(data.telegram),getTelegramToken:()=>decrypt('telegram'),
     setTelegramToken:token=>{const encoded=encrypt(token);return change(next=>{next.telegram=encoded;});},
     clearTelegramToken:()=>change(next=>{delete next.telegram;}),
+    // Gateway próprio: endereço e modelos em texto; a chave cifrada como as outras.
+    gateway:()=>structuredClone(data.gateway||null),saveGateway:config=>change(next=>{next.gateway=structuredClone(config);}),
+    hasGatewayKey:()=>Boolean(data.gatewayKey),getGatewayKey:()=>decrypt('gatewayKey'),
+    setGatewayKey:key=>{const encoded=encrypt(key);return change(next=>{next.gatewayKey=encoded;});},
+    clearGateway:()=>change(next=>{delete next.gateway;delete next.gatewayKey;}),
   };
 }

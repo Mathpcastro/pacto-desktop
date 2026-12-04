@@ -10,6 +10,7 @@ import Studio from "./components/Studio.jsx";
 import CommandPalette from "./components/CommandPalette.jsx";
 import ProfileSwitcher from "./components/ProfileSwitcher.jsx";
 import { CliDialog, CliMenuSection } from "./components/CliGuide.jsx";
+import { GatewayDialog, GatewayMenuSection } from "./components/Gateway.jsx";
 import { InstagramButton, InstagramModal } from "./components/Instagram.jsx";
 import { AgentModal } from "./components/AgentSetup.jsx";
 import { NoticeBell, NoticeBanner } from "./components/Notices.jsx";
@@ -57,6 +58,7 @@ export default function App() {
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [licenseBusy, setLicenseBusy] = useState(false);
   const [cliOpen, setCliOpen] = useState(false);
+  const [gatewayOpen, setGatewayOpen] = useState(false);
   const [view, setView] = useState("home");
   const [projectId, setProjectId] = useState(null);
   const [setup, setSetup] = useState(null);
@@ -100,6 +102,8 @@ export default function App() {
   };
   const project = state.projects.find((p) => p.id === projectId);
   const connected = Boolean(state.account?.connected);
+  // Com o gateway ligado, "connected" vale pelo gateway; o botão da conta mostra só o ChatGPT.
+  const chatgptConnected = Boolean((state.chatgpt || state.account)?.connected);
   const hasProfile = Boolean(state.profile);
   const setupComplete = hasProfile || state.settings?.provider === "cli";
   const pendingResults = rhythm(state.projects, state.settings).pending.length;
@@ -297,13 +301,14 @@ export default function App() {
       {menu.open === "account" && (
         <div className="popover right account-popover" style={{ minWidth: 280 }}>
           <div className="head">Conta ChatGPT</div>
-          <button className="opt" disabled={isPending("connect") || isPending("disconnect")} onClick={() => request(connected ? "disconnect" : "connect").catch(() => {})}>
+          <button className="opt" disabled={isPending("connect") || isPending("disconnect")} onClick={() => request(chatgptConnected ? "disconnect" : "connect").catch(() => {})}>
             <b>
-              {connected ? <LogOut size={15} /> : <RefreshCw size={15} />}
-              {isPending("connect") ? "Conectando…" : connected ? "Desconectar" : "Conectar minha conta"}
+              {chatgptConnected ? <LogOut size={15} /> : <RefreshCw size={15} />}
+              {isPending("connect") ? "Conectando…" : chatgptConnected ? "Desconectar" : "Conectar minha conta"}
             </b>
-            <small>{connected ? state.account.label || "Conectada · usada para escrever e gerar" : "Use a sua conta para escrever e gerar as artes"}</small>
+            <small>{chatgptConnected ? (state.chatgpt || state.account).label || "Conectada · usada para escrever e gerar" : "Use a sua conta para escrever e gerar as artes"}</small>
           </button>
+          <GatewayMenuSection gateway={state.gateway} onOpen={() => { menu.setOpen(null); setGatewayOpen(true); }} />
           <CliMenuSection request={request} onOpen={openCli} />
           <hr />
           <div className="head">Tema</div>
@@ -528,6 +533,7 @@ export default function App() {
         </div>
         {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
         {cliOpen && <CliDialog request={request} isPending={isPending} onClose={() => setCliOpen(false)} />}
+        {gatewayOpen && <GatewayDialog gateway={state.gateway} request={request} isPending={isPending} onClose={() => setGatewayOpen(false)} />}
         {capabilities && <Capabilities initialGoal={capabilityGoal} onClose={() => setCapabilities(false)} onAction={discoverAction} onAgents={openAgents} onNotice={setNotice} />}
         {agentsOpen && <AgentModal key={agentProvider} initialAgent={agentProvider} request={request} isPending={isPending} onNotice={setNotice} onClose={() => setAgentsOpen(false)} />}
         {projectPicker && <Dialog title={projectPicker === "stories" ? "De qual carrossel vamos preparar os stories?" : projectPicker === "publish" ? "Qual carrossel você quer revisar e publicar?" : "Qual conteúdo você quer baixar?"} onClose={() => setProjectPicker(null)} wide>
