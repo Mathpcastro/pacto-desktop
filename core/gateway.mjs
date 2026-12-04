@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { threadInstructions } from './codex.mjs';
 import { pngBytes } from './store.mjs';
 
@@ -21,7 +22,8 @@ export function cleanJsonText(text){return String(text||'').replace(/<think>[\s\
 function messageText(content){if(typeof content==='string')return content;if(Array.isArray(content))return content.map(p=>typeof p==='string'?p:p?.text||'').join('');return '';}
 
 export class GatewayClient {
-  constructor({secrets,fetch:fetcher=globalThis.fetch,toPng=bytes=>bytes}){this.secrets=secrets;this.fetch=fetcher;this.toPng=toPng;this.active=null;this.opening=null;}
+  // userAgent: o OpenCode pede que o app se identifique pelo próprio nome, não pelo da biblioteca HTTP.
+  constructor({secrets,fetch:fetcher=globalThis.fetch,toPng=bytes=>bytes,userAgent='Carrossell'}){this.secrets=secrets;this.fetch=fetcher;this.toPng=toPng;this.userAgent=userAgent;this.active=null;this.opening=null;}
   config(){const c=this.secrets.gateway?.()||null;return c&&typeof c==='object'?c:null;}
   ready(){const c=this.config();return Boolean(c?.url&&c?.model&&this.secrets.hasGatewayKey?.());}
   enabled(){return Boolean(this.config()?.enabled)&&this.ready();}
@@ -50,8 +52,9 @@ export class GatewayClient {
     let detail='';try{const j=JSON.parse(body);detail=j?.error?.message||j?.message||'';}catch{detail=body;}
     return new Error(`O gateway respondeu com erro ${status}${detail?': '+this.scrub(detail,key):'.'}`);
   }
-  async call(path,{json,form,signal,key}){
-    const c=this.config();const headers={Authorization:`Bearer ${key}`};if(json)headers['Content-Type']='application/json';
+  async call(path,{json,form,signal,key,session}){
+    // x-opencode-session: o OpenCode recusa pedidos sem ele (400 MissingSessionID); os outros gateways ignoram.
+    const c=this.config();const headers={Authorization:`Bearer ${key}`,'User-Agent':this.userAgent,...(session?{'x-opencode-session':session}:{})};if(json)headers['Content-Type']='application/json';
     let response;
     try{response=await this.fetch(`${c.url}${path}`,{method:'POST',headers,body:json?JSON.stringify(json):form,signal});}
     catch(error){if(signal?.aborted)throw error;throw new Error('Não foi possível falar com o gateway. Confira a URL base e a internet.');}
@@ -60,16 +63,16 @@ export class GatewayClient {
     try{return JSON.parse(body);}catch{throw new Error('O gateway devolveu uma resposta que não é JSON.');}
   }
   userContent(prompt,references){const refs=references.filter(u=>/^(?:data:image\/|https:\/\/)/.test(String(u||''))).slice(0,6);return refs.length?[{type:'text',text:prompt},...refs.map(url=>({type:'image_url',image_url:{url}}))]:prompt;}
-  async text({prompt,references,outputSchema,locale,signal,key}){
+  async text({prompt,references,outputSchema,locale,signal,key,session}){
     const c=this.config();const {baseInstructions,developerInstructions}=threadInstructions({textOnly:true,locale});
     const system=`${baseInstructions}\n${developerInstructions}`;
     const messages=extra=>[{role:'system',content:extra?`${system}\n${extra}`:system},{role:'user',content:this.userContent(prompt,references)}];
     let data;
     if(outputSchema){
       // Nem todo modelo aceita json_schema estrito; na recusa, repete pedindo o JSON pelo texto.
-      try{data=await this.call('/chat/completions',{signal,key,json:{model:c.model,messages:messages(),response_format:{type:'json_schema',json_schema:{name:'resposta',strict:true,schema:outputSchema}}}});}
-      catch(error){if(error.status!==400&&error.status!==422)throw error;data=await this.call('/chat/completions',{signal,key,json:{model:c.model,messages:messages(`Responda APENAS com um objeto JSON válido, sem texto antes ou depois, seguindo este JSON Schema:\n${JSON.stringify(outputSchema)}`)}});}
-    }else data=await this.call('/chat/completions',{signal,key,json:{model:c.model,messages:messages()}});
+      try{data=await this.call('/chat/completions',{signal,key,session,json:{model:c.model,messages:messages(),response_format:{type:'json_schema',json_schema:{name:'resposta',strict:true,schema:outputSchema}}}});}
+      catch(error){if(error.status!==400&&error.status!==422)throw error;data=await this.call('/chat/completions',{signal,key,session,json:{model:c.model,messages:messages(`Responda APENAS com um objeto JSON válido, sem texto antes ou depois, seguindo este JSON Schema:\n${JSON.stringify(outputSchema)}`)}});}
+    }else data=await this.call('/chat/completions',{signal,key,session,json:{model:c.model,messages:messages()}});
     const text=cleanJsonText(messageText(data?.choices?.[0]?.message?.content));
     if(!text)throw new Error('O gateway não devolveu texto. Confira se o modelo responde por chat.');
     return text;
@@ -81,7 +84,7 @@ export class GatewayClient {
     if(/^https:\/\//i.test(b64)){const r=await this.fetch(b64,{signal});if(!r.ok)throw new Error('Não foi possível baixar a imagem gerada pelo gateway.');return Buffer.from(await r.arrayBuffer());}
     throw new Error('O gateway não devolveu uma imagem.');
   }
-  async image({prompt,references,signal,key}){
+  async image({prompt,references,signal,key,session}){
     const c=this.config();if(!c.imageModel)throw new Error('O gateway está configurado só para texto. Informe um modelo de imagem nas configurações do gateway para gerar artes.');
     const text=String(prompt).slice(0,MAX_PROMPT);const refs=references.filter(u=>/^data:image\//.test(String(u||''))).slice(0,6);
     let item;
@@ -89,12 +92,12 @@ export class GatewayClient {
       if(refs.length){
         const form=new FormData();form.append('model',c.imageModel);form.append('prompt',text);form.append('size',IMAGE_SIZE);form.append('n','1');
         refs.forEach((u,i)=>{const [head,b64]=u.split(',');const type=/data:([^;]+)/.exec(head)?.[1]||'image/png';form.append(refs.length>1?'image[]':'image',new Blob([Buffer.from(b64,'base64')],{type}),`ref-${i+1}.${type.split('/')[1]||'png'}`);});
-        item=(await this.call('/images/edits',{signal,key,form}))?.data?.[0];
-      }else item=(await this.call('/images/generations',{signal,key,json:{model:c.imageModel,prompt:text,n:1,size:IMAGE_SIZE}}))?.data?.[0];
+        item=(await this.call('/images/edits',{signal,key,session,form}))?.data?.[0];
+      }else item=(await this.call('/images/generations',{signal,key,session,json:{model:c.imageModel,prompt:text,n:1,size:IMAGE_SIZE}}))?.data?.[0];
     }catch(error){
       if(![404,405].includes(error.status))throw error;
       // OpenRouter e parecidos: imagem pelo chat, com modalities.
-      const data=await this.call('/chat/completions',{signal,key,json:{model:c.imageModel,modalities:['image','text'],messages:[{role:'user',content:this.userContent(text,refs)}]}});
+      const data=await this.call('/chat/completions',{signal,key,session,json:{model:c.imageModel,modalities:['image','text'],messages:[{role:'user',content:this.userContent(text,refs)}]}});
       item=data?.choices?.[0]?.message?.images?.[0];
     }
     const bytes=await this.bytesFrom(item,signal);
@@ -107,9 +110,9 @@ export class GatewayClient {
     const key=this.secrets.getGatewayKey();
     try{
       if(!key)throw new Error('Não foi possível ler a chave do gateway. Salve a chave de novo.');
-      const c=this.config(),signal=controller.signal;
-      if(!textOnly&&!outputSchema)return {text:'',images:[await this.image({prompt,references,signal,key})],model:c.imageModel};
-      return {text:await this.text({prompt,references,outputSchema,locale,signal,key}),images:[],model:c.model};
+      const c=this.config(),signal=controller.signal,session=`ses_${randomUUID().replace(/-/g,'')}`;
+      if(!textOnly&&!outputSchema)return {text:'',images:[await this.image({prompt,references,signal,key,session})],model:c.imageModel};
+      return {text:await this.text({prompt,references,outputSchema,locale,signal,key,session}),images:[],model:c.model};
     }catch(error){
       if(controller.signal.aborted)throw new Error(controller.signal.reason==='timeout'?'A geração excedeu o tempo de espera. Tente novamente.':'Operação cancelada.');
       throw new Error(this.scrub(error?.message||error,key)||'Falha no gateway.');
