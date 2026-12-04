@@ -273,6 +273,8 @@ app.whenReady().then(async()=>{
       throw safe;
     }
   });
+  runtime.licenseGate=()=>licenseService.isRevoked();
+  setInterval(()=>void licenseService.status().catch(()=>{}),6*60*60*1000).unref?.();
   void codex.start().catch(error=>emit({type:'activity',message:safeError(error).message}));
   try{control=await startControl({userData:app.getPath('userData'),runtime,allowed:ACTIONS,license:licenseService,version:app.getVersion(),headless,info:()=>({window:windowOpen()&&window.isVisible()}),onActivity:()=>{lastActivity=Date.now();}});}
   catch(error){console.error(`Controle local indisponível: ${safeError(error).message}`);}

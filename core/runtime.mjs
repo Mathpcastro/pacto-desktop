@@ -1,4 +1,5 @@
 import { productUrl } from './ugc-product.mjs';
+import { LICENSE_REVOKED_MESSAGE } from './license.mjs';
 import { anchorPrompt, scenePrompt, UGC_LIGHTS } from './ugc.mjs';
 import { imageKind, similarPersonas, unpackPhoto, validatePersona } from './personas.mjs';
 import { randomUUID } from 'node:crypto';
@@ -19,6 +20,7 @@ import { ILLUSTRATION_STYLES, TYPE_STYLES, resolveArtDirection, artDirectionProm
 import { generationSkills } from './generation-skills.mjs';
 import { isLibraryReference } from './store.mjs';
 export const ACTIONS=['pilotDiagnostics','telegramStatus','saveTelegramToken','disconnectTelegram','pairTelegram','openTelegramPair','saveAutopilot','skipAutopilotRun','runAutopilot','retryAutopilot','discardAutopilot','approveAutopilot','bootstrap','personas','savePersona','deletePersona','dismissPersonaWarning','usePersona','setProfileAvatar','generatePersonaAnchor','generateUgcScene','saveProfile','saveVisualReferences','connect','disconnect','createProject','saveProject','generatePlan','generateSlides','resizeCarousel','sendMessage','cancel','export','duplicate','delete','openCourse','importReference','interview','saveInterview','resetInterview','cancelInterview','approveText','generateCovers','chooseCover','radar','modelReference','replicate','deleteIdeas','ctaKit','cancelWork','markPublished','recordResults','saveSettings','shareToPhone','stopShare','saveToDrive','chooseDriveFolder','stories','generateStoryArt','storyTheme','saveStory','saveMedia','suggestScenes','sceneImage','faceOnColor','exportPdf','quickSetup','improveBrandStrategy','setupPrompt','readNotice','readAllNotices','openNoticeLink','importSetup','addFeedback','removeFeedback','profiles','createProfile','renameProfile','switchProfile','deleteProfile','cliInfo','installCli','instagramStatus','saveComposioKey','removeComposioKey','syncInstagram','connectInstagram','checkInstagram','setInstagramDefaults','disconnectInstagram','publishInstagram','schedulePost','reschedulePost','cancelSchedule','publishDue','refreshMetrics','instagramPosts','instagramAnalytics','importInstagramPost','replicateInstagram','openPermalink','openComposio'];
+const LICENSE_FREE_ACTIONS=new Set(['bootstrap','profiles','saveSettings','cliInfo','readNotice','readAllNotices','openNoticeLink','cancel','cancelWork','telegramStatus','instagramStatus','pilotDiagnostics']);
 export const GOALS=['Alcance','Comentários','Salvamentos','Levar para uma oferta'];
 // Problemas da Correção Visual Rápida (Aula 05), oferecidos como botões no editor.
 export const VISUAL_FIXES=['Texto vertical ou empilhado','Título pequeno','Texto excessivo','Hierarquia ruim','Falta CTA','Erro de ortografia','Ilustração não combina','Fora da identidade visual'];
@@ -517,6 +519,8 @@ Em reply, entregue a REVISÃO FINAL e uma linha dizendo o que melhorou.`;}
   // profileId opcional em qualquer ação: roda naquele perfil, inclusive o trabalho em segundo plano que ela iniciar.
   async request(action,args={}){
     if(!ACTIONS.includes(action))throw new Error('Ação não permitida.');
+    // Licença cancelada por reembolso ou contestação: o app abre, mas não cria, publica nem roda o piloto.
+    if(!LICENSE_FREE_ACTIONS.has(action)&&typeof this.licenseGate==='function'&&await this.licenseGate())throw new Error(LICENSE_REVOKED_MESSAGE);
     if(!args||typeof args!=='object'||Array.isArray(args)||JSON.stringify(args).length>260000000)throw new Error('Dados inválidos.');
     const {profileId,...rest}=args;
     const personaAction=['personas','savePersona','deletePersona','dismissPersonaWarning','usePersona','setProfileAvatar','generatePersonaAnchor','generateUgcScene'].includes(action);

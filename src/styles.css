@@ -3496,3 +3496,9 @@
 .art-direction .hint { margin:0; }
 .art-direction-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
 .art-direction-field select { width:100%; }
+
+/* Licença cancelada por reembolso ou contestação: cobre o app; a ativação abre por cima (diálogo nativo). */
+.license-block { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(6px); }
+.license-block-card { max-width: 440px; display: grid; gap: 12px; justify-items: start; padding: 28px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .45); }
+.license-block-card h2 { margin: 0; font-size: 20px; }
+.license-block-card p { margin: 0; line-height: 1.5; }
