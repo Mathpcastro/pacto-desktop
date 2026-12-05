@@ -134,7 +134,7 @@ function format(value){const v=String(value||'carrossel');if(!FORMATS.includes(v
 function variant(value){const n=Number(value||0);if(!Number.isInteger(n)||n<0||n>2)throw new Error('Variante inválida.');return n;}
 // Perfil e fotos da marca: foto de perfil, fotos com o rosto, cenas aprovadas para fotos simples
 // e imagens da marca (logo e produtos) que podem aparecer nos cards.
-const emptyMedia=()=>({displayName:'',handle:'',verified:true,avatar:'',avatarPersonaId:null,faces:[],scenes:[],assets:[]});
+const emptyMedia=()=>({displayName:'',handle:'',verified:true,avatar:'',avatarPersonaId:null,faces:[],scenes:[],assets:[],logoOnCards:true});
 export const ASSET_KINDS=['logo','produto','outro'];
 function assetKind(value){const v=String(value||'outro');if(!ASSET_KINDS.includes(v))throw new Error('Tipo de imagem inválido.');return v;}
 // Imagens anexadas ao criar o carrossel: referência ou algo que deve aparecer num card.
@@ -443,6 +443,7 @@ export class Store {
       if(key==='displayName')next.displayName=text(value,80);
       else if(key==='handle')next.handle=text(value,60).replace(/^@+/,'').replace(/\s+/g,'');
       else if(key==='verified')next.verified=Boolean(value);
+      else if(key==='logoOnCards')next.logoOnCards=Boolean(value);
       else if(key==='avatar'){next.avatar=imageUrl(value);next.avatarPersonaId=null;}
       else if(key==='addFaces'){if(!Array.isArray(value))throw new Error('Fotos inválidas.');for(const f of value)next.faces.push({id:randomUUID(),name:text(String(f.name||'Foto'),120),dataUrl:validateReference(f).dataUrl,onColor:{}});if(next.faces.length>10)throw new Error('Use até dez fotos com o seu rosto.');}
       else if(key==='removeFace'){validId(value);next.faces=next.faces.filter(f=>f.id!==value);}

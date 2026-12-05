@@ -184,7 +184,8 @@ export class Runtime {
     const profile=this.store.state().profile,list=[...lead];
     const own=this.asset(p,slide);if(own)list.push({image:own.dataUrl,label:`IMAGEM QUE DEVE APARECER NESTE CARD ("${own.name}"${own.kind!=='anexo'?`, ${own.kind}`:''}): mostre-a INTEIRA e nítida, como uma foto ou um print colocado no card (pode ter moldura, sombra ou leve inclinação), sem cortar, desfocar, redesenhar ou reescrever nada dela: mesmas cores, formas, rótulos e textos; reserve uma área grande da composição para ela, e o título e o texto do card ficam fora dela`});
     const used=new Set(p.slides.map(s=>s.asset).filter(Boolean));
-    const logo=this.store.media().assets.find(a=>a.kind==='logo');if(logo&&logo.id!==own?.id)list.push({image:logo.dataUrl,label:`logotipo oficial da marca: se algum logo aparecer, use exatamente este; não é obrigatório colocá-lo`});
+    // Com o logo no canto, ele não vai como referência: a IA só redesenhava ou inventava outro.
+    const logo=this.store.media().assets.find(a=>a.kind==='logo');if(logo&&logo.id!==own?.id&&!this.cardLogo())list.push({image:logo.dataUrl,label:`logotipo oficial da marca: se algum logo aparecer, use exatamente este, sem redesenhar; nunca invente outro logo; não é obrigatório colocá-lo`});
     // Reserve room for brand references after the current card, selected asset and logo.
     const brandRefs=(profile?.references||[]).map(r=>({image:r.dataUrl,label:`referência visual da marca ("${r.name}"): inspire-se na composição, nos elementos e no universo visual; não copie textos, marcas ou resultados do exemplo`}));
     const room=Math.max(0,6-list.length);
@@ -197,6 +198,15 @@ export class Runtime {
     list.push(...projectRefs.slice(0,room-reserve),...brandRefs.slice(0,room-Math.min(projectRefs.length,room-reserve)));
     const kept=list.slice(0,6);
     return {references:kept.map(x=>x.image),legend:kept.length?`IMAGENS ANEXADAS, NA ORDEM:\n${kept.map((x,i)=>`${i+1}. ${x.label}`).join('\n')}\n`:''};
+  }
+  // Logo oficial colado pelo app no canto de cada arte com IA, igual ao arquivo enviado.
+  cardLogo(){const m=this.store.media();return m.logoOnCards===false||!this.dialogs?.render?null:m.assets.find(a=>a.kind==='logo')||null;}
+  logoPrompt(p,slide){const logo=this.cardLogo();return logo&&this.asset(p,slide)?.id!==logo.id?'\nLOGO: o aplicativo cola o logo oficial da marca no canto inferior direito depois que a arte fica pronta. Não desenhe nenhum logotipo, marca, selo ou assinatura de marca na arte e deixe o canto inferior direito (cerca de 22% da largura e 10% da altura) sem texto e sem elemento importante. Se um anexo já mostrar o logo nesse canto, não o copie: ele é colado de novo no final.':'';}
+  async withLogo(p,slide,png){
+    const logo=this.cardLogo();if(!logo||this.asset(p,slide)?.id===logo.id)return png;
+    const bytes=Buffer.from(png),width=bytes.readUInt32BE(16),height=bytes.readUInt32BE(20),u=n=>Math.round(width*n);
+    const html=`<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}.art{display:block;width:100%;height:100%}.logo{position:absolute;right:${u(.035)}px;bottom:${u(.035)}px;display:flex;background:#fff;border-radius:${u(.02)}px;padding:${u(.012)}px ${u(.018)}px;box-shadow:0 2px 12px rgba(0,0,0,.2)}.logo img{display:block;max-width:${u(.2)}px;max-height:${u(.075)}px;object-fit:contain}</style></head><body><img class="art" src="data:image/png;base64,${bytes.toString('base64')}" alt=""><div class="logo"><img src="${logo.dataUrl}" alt=""></div></body></html>`;
+    return this.dialogs.render.png(html,{width,height});
   }
   ugcProduct(p,slide){
     if(p.style!=='ugc'||slide.index===1)return '';
@@ -1013,7 +1023,7 @@ Em reply, entregue a REVISÃO FINAL e uma linha dizendo o que melhorou.`;}
     const concepts=['a cena descrita em "Cena e ilustração", com o mascote ou personagem do conceito visual em ação','uma METÁFORA VISUAL diferente da cena descrita: troque o objeto principal, o enquadramento e a ação, por exemplo um contraste antes/depois, um exagero bem-humorado ou um objeto simbólico em close','uma composição TIPOGRÁFICA: o título domina o card em tamanho máximo e a ilustração vira apoio pequeno e marcante, com outro ponto de vista e outra paleta de destaque do Design Kit'];
     const cover=slide.id===p.slides[0]?.id?`\nESTE É O CARD DE CAPA: ele deve ser o mais forte visualmente do carrossel, com cena, metáfora ou personagem que acrescente ideia ao título.${variant?`\nOPÇÃO ${variant.index} DE ${variant.total} — conceito obrigatório desta opção: ${concepts[variant.index-1]||'uma composição nova'}. As outras opções usam conceitos diferentes; não repita o mesmo objeto em primeiro plano, as mesmas mãos ou o mesmo enquadramento. Mantenha o mesmo texto e a mesma identidade visual.`:''}\n`:'';
     const position=p.slides.findIndex(s=>s.id===slide.id),art=(p.attachments||[]).some(isLibraryReference)?referenceArtPrompt():artDirectionPrompt(this.artDirection(),{layout:cardLayout(position<0?0:position,p.slides.length,slide)});
-    return `Gere UMA imagem final com a ferramenta nativa image_gen.imagegen (tools.image_gen__imagegen via functions.exec é permitido). Não responda apenas com texto. PNG vertical proporção 4:5, 1024x1280, composição completa para Instagram, sem telefone, sem mockup.\n${this.imageContext(token.id)}\n${art}${cover}${correction}\nCARD ${slide.index} DE ${p.slides.length} — função: ${slide.role||'card'}\n${this.typography(slide)}\n${variant&&variant.index>1?'':`Cena e ilustração: ${slide.visual}\n`}${slide.prompt?`Pedido do usuário: ${slide.prompt}\n`:''}${legend}${references.length?'Siga a legenda de cada anexo. Se houver capa aprovada, mantenha a identidade dela. Referências da marca inspiram os elementos e a composição. Se a primeira imagem for o card atual, aplique a revisão preservando o restante.':'Crie a direção visual conforme o Design Kit.'}${edited?'\nTEXTO EDITADO PELO USUÁRIO: os anexos (card atual e capa) trazem textos antigos. Escreva SOMENTE o texto de "TEXTO NA ARTE" acima, nunca o texto que aparece nas imagens anexadas; delas aproveite só a composição, a ilustração e a identidade visual.':''}\nUse APENAS a ferramenta nativa image_gen.imagegen para produzir a arte; invoque-a por functions.exec e devolva generatedImage(result). Não desenhe a arte com código, SVG ou HTML.`;
+    return `Gere UMA imagem final com a ferramenta nativa image_gen.imagegen (tools.image_gen__imagegen via functions.exec é permitido). Não responda apenas com texto. PNG vertical proporção 4:5, 1024x1280, composição completa para Instagram, sem telefone, sem mockup.\n${this.imageContext(token.id)}\n${art}${cover}${correction}\nCARD ${slide.index} DE ${p.slides.length} — função: ${slide.role||'card'}\n${this.typography(slide)}\n${variant&&variant.index>1?'':`Cena e ilustração: ${slide.visual}\n`}${slide.prompt?`Pedido do usuário: ${slide.prompt}\n`:''}${legend}${this.logoPrompt(p,slide)}${references.length?'Siga a legenda de cada anexo. Se houver capa aprovada, mantenha a identidade dela. Referências da marca inspiram os elementos e a composição. Se a primeira imagem for o card atual, aplique a revisão preservando o restante.':'Crie a direção visual conforme o Design Kit.'}${edited?'\nTEXTO EDITADO PELO USUÁRIO: os anexos (card atual e capa) trazem textos antigos. Escreva SOMENTE o texto de "TEXTO NA ARTE" acima, nunca o texto que aparece nas imagens anexadas; delas aproveite só a composição, a ilustração e a identidade visual.':''}\nUse APENAS a ferramenta nativa image_gen.imagegen para produzir a arte; invoque-a por functions.exec e devolva generatedImage(result). Não desenhe a arte com código, SVG ou HTML.`;
   }
   async covers(token,total){
     const p=this.store.get(token.id),slide=p.slides[0];
@@ -1024,7 +1034,7 @@ Em reply, entregue a REVISÃO FINAL e uma linha dizendo o que melhorou.`;}
       const result=await this.model({prompt:this.imagePrompt(token,slide,{references,legend,variant:{index,total}}),references,language:this.contentLanguage(p)});
       if(token.cancelled)return;
       if(!result.images.length)throw new Error('A geração nativa de imagens não está disponível nesta sessão da conta. Nenhuma capa foi criada.');
-      this.publish(await this.store.addCoverOption(token.id,result.images.at(-1)));
+      this.publish(await this.store.addCoverOption(token.id,await this.withLogo(p,slide,result.images.at(-1))));
     }
     if(!token.cancelled){const current=this.store.get(token.id);await this.update(token.id,{status:current.slides.every(s=>s.image&&s.state!=='outdated')?'complete':'ready',error:null});}
   }
@@ -1043,7 +1053,7 @@ Em reply, entregue a REVISÃO FINAL e uma linha dizendo o que melhorou.`;}
       const result=await this.model({prompt:this.imagePrompt(token,slide,{references,legend,fix,edited:item.state==='outdated'}),references,language:this.contentLanguage(p)});
       if(token.cancelled)return;
       if(!result.images.length)throw new Error('A geração nativa de imagens não está disponível nesta sessão da conta. Nenhuma imagem foi criada. Conecte novamente e tente gerar este slide.');
-      this.publish(await this.store.addImage(token.id,slide.id,result.images.at(-1)));
+      this.publish(await this.store.addImage(token.id,slide.id,await this.withLogo(p,slide,result.images.at(-1))));
     }
     if(!token.cancelled){const current=this.store.get(token.id);await this.update(token.id,{status:current.slides.every(s=>s.image&&s.state!=='outdated')?'complete':'ready',error:null});}
   }
