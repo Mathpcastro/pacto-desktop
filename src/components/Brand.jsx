@@ -522,7 +522,13 @@ export default function Brand({ state, request, isPending, onRedo, onManual, onN
                 </button>
               )}
             </div>
-            <p className="hint">O logo vira referência em toda arte com IA. Produtos e outras imagens aparecem no card que você escolher, ou o Carrossell escolhe ao escrever o texto. Nos estilos prontos, a imagem entra no próprio card.</p>
+            {assets.some((a) => a.kind === "logo") && (
+              <label className="toggle">
+                <input type="checkbox" checked={media.logoOnCards !== false} onChange={(e) => saveMedia({ logoOnCards: e.target.checked })} />
+                Colocar o logo no canto de todos os cards da Arte com IA
+              </label>
+            )}
+            <p className="hint">Com a opção ligada, o Carrossell cola o seu logo, igual ao arquivo enviado, no canto de cada card feito com IA. Desligada, o logo só aparece quando a IA escolher. Produtos e outras imagens aparecem no card que você escolher, ou o Carrossell escolhe ao escrever o texto. Nos estilos prontos, a imagem entra no próprio card.</p>
           </div>
           )}
           {tab === "fotos" && (

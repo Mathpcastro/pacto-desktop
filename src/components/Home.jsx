@@ -52,6 +52,16 @@ const SOURCES = [
   ["modelador", "Referências"],
   ["replicador", "Vencedores"],
 ];
+// "Hoje", "Ontem" ou a data por extenso (com o ano só quando não é o ano atual).
+function createdDay(iso, now = new Date()) {
+  const d = new Date(iso || 0);
+  if (Number.isNaN(d.getTime()) || !iso) return "Sem data";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return "Hoje";
+  if (d.toDateString() === yesterday.toDateString()) return "Ontem";
+  return d.toLocaleDateString(formatLocale(), { day: "numeric", month: "long", ...(d.getFullYear() !== now.getFullYear() && { year: "numeric" }) });
+}
 const unit = (format, n) => `${n} ${format === "carrossel" ? `card${n === 1 ? "" : "s"}` : format === "material" ? `página${n === 1 ? "" : "s"}` : `slide${n === 1 ? "" : "s"}`}`;
 
 function Ring({ value, goal }) {
@@ -162,10 +172,18 @@ export default function Home({ view, state, request, isPending, onOpen, onNotice
       [...state.projects]
         .filter((p) => view === "home" || (filter === "all" ? true : filter === "done" ? p.status === "complete" : p.status !== "complete"))
         .filter((p) => view === "home" || `${p.title} ${p.brief}`.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))
-        .sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt))),
+        // Início: o que mexeu por último. Biblioteca: ordem de criação, mais novo primeiro, para não embaralhar ao editar.
+        .sort((a, b) => (view === "home" ? String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)) : String(b.createdAt || "").localeCompare(String(a.createdAt || "")))),
     [state.projects, search, filter, view],
   );
   const visible = view === "home" ? projects.slice(0, 3) : showAll || search ? projects : projects.slice(0, 8);
+  // Na Biblioteca os projetos aparecem agrupados pelo dia em que foram criados.
+  const groups = view === "home" ? [{ label: "", items: visible }] : visible.reduce((list, p) => {
+    const label = createdDay(p.createdAt);
+    if (list.at(-1)?.label === label) list.at(-1).items.push(p);
+    else list.push({ label, items: [p] });
+    return list;
+  }, []);
   useEffect(() => {
     if (target?.format) {
       setFormat(target.format);
@@ -693,8 +711,11 @@ export default function Home({ view, state, request, isPending, onOpen, onNotice
           </div>
         </div>
         {visible.length ? (
+          groups.map((group) => (
+          <div className="lib-day" key={group.label || "recentes"}>
+          {group.label && <h3 className="lib-day-title">{group.label}</h3>}
           <div className="lib-grid">
-            {visible.map((p) => {
+            {group.items.map((p) => {
               const cover = p.slides?.[0]?.image;
               return (
                 <article className="lib-item" key={p.id}>
@@ -746,6 +767,8 @@ export default function Home({ view, state, request, isPending, onOpen, onNotice
               );
             })}
           </div>
+          </div>
+          ))
         ) : (
           <div className="empty-state">{search ? "Nenhum projeto com esse nome." : "Seus carrosséis e PDFs aparecem aqui."}</div>
         )}
