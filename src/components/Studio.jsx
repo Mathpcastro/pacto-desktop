@@ -343,6 +343,8 @@ export default function Studio({ project, state, request, pending, activity, onB
   const source = project.sourceId ? state.projects.find((p) => p.id === project.sourceId) : null;
   const moment = (course.moments || []).find((m) => m.step === LESSON_STEP[view]);
   const infer = (action, args = {}) => request(action, { id: project.id, ...args }).catch(() => null);
+  // Toda geração parte do texto que está na tela: salva a edição pendente antes.
+  const generate = async (action, args = {}) => ((await save()) ? infer(action, args) : null);
   const go = async (next) => {
     if (dirty) await save();
     setSel(null);
@@ -378,6 +380,7 @@ export default function Studio({ project, state, request, pending, activity, onB
     setView("capa");
   };
   const chooseCover = async () => {
+    if (!(await save())) return;
     const option = (project.coverOptions || []).find((o) => o.id === cover) || project.coverOptions?.[0];
     if (!option) return;
     const result = await infer("chooseCover", { optionId: option.id });
@@ -437,6 +440,8 @@ export default function Studio({ project, state, request, pending, activity, onB
     const r = await infer("saveProject", { style });
     if (!r) return;
     setCover(null);
+    // Voltou para um estilo que já tinha artes: elas voltam, sem gerar capa de novo.
+    if (r.slides?.[0]?.image) return;
     if (r.textApproved && (TEMPLATE_STYLES.includes(style) || connected)) {
       if (style !== "ugc") await infer("generateCovers", { count: 3 });
       setView("capa");
@@ -491,12 +496,12 @@ export default function Studio({ project, state, request, pending, activity, onB
     }
     if (view === "capa") {
       if (ugc) return { label: connected ? "Gerar fotos e montar cards" : "Montar cards", disabled: !ugcCoverPhoto && (!connected || !ugcPersona?.anchor), run: () => generateUgcCards() };
-      if (!project.coverOptions?.length) return { label: "Gerar opções de capa", disabled: !template && !connected, run: () => infer("generateCovers", { count: 3 }) };
+      if (!project.coverOptions?.length) return { label: "Gerar opções de capa", disabled: !template && !connected, run: () => generate("generateCovers", { count: 3 }) };
       return { label: "Usar esta capa", run: chooseCover };
     }
     if (view === "carrossel") {
       if (doc) return { label: "Ir para exportar", run: () => go("publicar") };
-      if (pendingImages) return { label: outdated && outdated === pendingImages ? `Atualizar ${outdated} ${outdated > 1 ? "cards" : "card"}` : `Gerar ${pendingImages} ${pendingImages > 1 ? "cards" : "card"}`, disabled: !template && !connected, run: () => ugc ? generateUgcCards() : infer("generateSlides") };
+      if (pendingImages) return { label: outdated && outdated === pendingImages ? `Atualizar ${outdated} ${outdated > 1 ? "cards" : "card"}` : `Gerar ${pendingImages} ${pendingImages > 1 ? "cards" : "card"}`, disabled: !template && !connected, run: () => ugc ? generateUgcCards() : generate("generateSlides") };
       return { label: "Ir para publicar", run: () => go("publicar") };
     }
     if (doc) return { label: "Concluir", run: () => (onNotice(`${FORMAT_LABEL[format]} salvo nos seus projetos.`), onBack()) };
@@ -749,7 +754,7 @@ export default function Studio({ project, state, request, pending, activity, onB
                   {!project.coverOptions?.length && !busy && <div className="empty-state">As opções de capa aparecem aqui.</div>}
                 </div>
                 <div className="row">
-                  <button className="btn" disabled={busy || (!template && !connected)} onClick={() => infer("generateCovers", { count: 3 })}>
+                  <button className="btn" disabled={busy || (!template && !connected)} onClick={() => generate("generateCovers", { count: 3 })}>
                     <Sparkles size={15} /> {project.coverOptions?.length ? "Gerar outras opções" : "Gerar opções"}
                   </button>
                   <button className="ghost-btn" onClick={() => go("texto")}>
@@ -787,7 +792,7 @@ export default function Studio({ project, state, request, pending, activity, onB
                       disabled={busy || Boolean(state.working) || !connected}
                       onClick={async () => {
                         const done = await request("sceneImage", { id: sceneInUse.id, count: Math.min(8, slides.length - sceneInUse.images.length) }).catch(() => null);
-                        if (done) await infer("generateSlides", { all: true });
+                        if (done) await generate("generateSlides", { all: true });
                       }}
                     >
                       {state.working === "scene" ? <Spinner /> : <Sparkles size={14} />} {state.working === "scene" ? "Gerando fotos…" : "Gerar fotos"}

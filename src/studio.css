@@ -431,6 +431,8 @@
   .search-box { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px; background: var(--panel); }
   .search-box input { border: 0; background: none; outline: none; font: var(--t-sm) var(--ui); color: var(--ink); width: 180px; }
   .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+  .lib-day + .lib-day { margin-top: 22px; }
+  .lib-day-title { margin: 0 0 10px; font: 600 var(--t-sm) / 1.3 var(--ui); color: var(--muted); }
   .lib-item { display: grid; gap: 8px; align-content: start; position: relative; }
   .lib-open { border: 0; background: none; padding: 0; text-align: left; display: grid; gap: 8px; color: var(--ink); }
   .lib-cover { aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--sunk); display: grid; place-items: center; transition: transform 0.15s, box-shadow 0.15s; }

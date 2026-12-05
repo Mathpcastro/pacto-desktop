@@ -125,6 +125,9 @@ const emptyInterview=()=>({messages:[],document:'',brandName:''});
 // Campos de texto do card. Mudar o que aparece na arte deixa a imagem desatualizada.
 const slideText=['role','title','body','emphasis','visual','prompt','photo','layout','asset'];
 const artText=['title','body','emphasis','visual','prompt','photo','layout','asset'];
+// Retrato do texto que vai na arte: diz se uma imagem foi feita com o texto atual do card.
+const artKey=s=>JSON.stringify(artText.map(k=>s?.[k]??''));
+const IMAGE_FILE=/^[a-f0-9-]{36}\.png$/;
 const projectText={title:200,brief:30000,caption:30000,architectureId:100,goal:200,editorialLine:2000,visualConcept:4000};
 function style(value){const v=String(value||'ia');if(!STYLES.includes(v))throw new Error('Estilo inválido.');return v;}
 function format(value){const v=String(value||'carrossel');if(!FORMATS.includes(v))throw new Error('Formato inválido.');return v;}
@@ -371,8 +374,19 @@ export class Store {
     const patch={};for(const [key,max] of Object.entries(projectText))if(args[key]!==undefined)patch[key]=text(args[key],max);
     if(args.cardCount!==undefined)patch.cardCount=cardCount(args.cardCount);
     if(args.attachments!==undefined)patch.attachments=validateAttachments(args.attachments);
-    // Trocar o estilo apaga as artes atuais (o histórico de versões fica) e a capa volta a ser escolhida.
-    if(args.style!==undefined){const current=this.get(args.id);const next=style(args.style);if(current.format!=='carrossel'&&next!=='ia')throw new Error('Estilo só se aplica a carrosséis.');if(next!==current.style){patch.style=next;patch.styleVariant=0;patch.coverOptions=[];patch.slides=current.slides.map(({image,state,previousState,...s})=>s);patch.status=current.slides.length?'ready':'draft';}}
+    // Trocar o estilo guarda as artes do estilo atual em looks; ao voltar para ele, elas voltam.
+    // Card cujo texto mudou nesse meio-tempo volta marcado para atualizar.
+    if(args.style!==undefined){const current=this.get(args.id);const next=style(args.style);if(current.format!=='carrossel'&&next!=='ia')throw new Error('Estilo só se aplica a carrosséis.');if(next!==current.style){
+      const looks={...(current.looks||{})};
+      const kept=current.slides.filter(s=>s.image&&IMAGE_FILE.test(s.versions?.at(-1)?.file||'')).map(s=>({id:s.id,file:s.versions.at(-1).file,state:s.state==='generating'?(s.previousState||'complete'):(s.state||'complete'),text:artKey(s)}));
+      if(kept.length)looks[current.style]={styleVariant:current.styleVariant||0,slides:kept};else delete looks[current.style];
+      const back=looks[next];delete looks[next];
+      const restored=new Map();
+      for(const saved of back?.slides||[]){if(!IMAGE_FILE.test(saved.file))continue;const bytes=await readOptional(join(this.root,'images',saved.file));if(bytes?.length)restored.set(saved.id,{...saved,image:`data:image/png;base64,${bytes.toString('base64')}`});}
+      patch.looks=looks;patch.style=next;patch.styleVariant=restored.size?back.styleVariant||0:0;patch.coverOptions=[];
+      patch.slides=current.slides.map(({image,state,previousState,...s})=>{const r=restored.get(s.id);if(!r)return s;return {...s,image:r.image,state:r.state==='complete'&&r.text===artKey(s)?'complete':'outdated',versions:[...(s.versions||[]),{file:r.file,createdAt:new Date().toISOString()}]};});
+      patch.status=!current.slides.length?'draft':patch.slides.every(s=>s.image&&s.state==='complete')?'complete':'ready';
+    }}
     if(args.slides!==undefined){patch.slides=this.validateSlides(args.slides,patch.slides||this.get(args.id).slides,patch.style||this.get(args.id).style);if(patch.slides.some(s=>s.state==='outdated'))patch.status='ready';}
     return this.update(args.id,patch);
   }
@@ -407,14 +421,17 @@ export class Store {
   // Opções de capa ficam no projeto até a pessoa escolher uma (fluxo: texto aprovado → capa → restante).
   async addCoverOption(id,input,meta={}){
     const bytes=pngBytes(input),p=this.get(id);const file=`${randomUUID()}.png`;await writeFile(join(this.root,'images',file),bytes);
-    const option={id:randomUUID(),file,image:`data:image/png;base64,${bytes.toString('base64')}`,createdAt:new Date().toISOString(),...(meta.variant!==undefined?{variant:variant(meta.variant)}:{})};
+    const option={id:randomUUID(),file,image:`data:image/png;base64,${bytes.toString('base64')}`,text:artKey(p.slides[0]),createdAt:new Date().toISOString(),...(meta.variant!==undefined?{variant:variant(meta.variant)}:{})};
     return this.update(id,{coverOptions:[...(meta.replace?[]:(p.coverOptions||[])),option].slice(-6)});
   }
   async chooseCover(id,optionId){
     const p=this.get(id),option=(p.coverOptions||[]).find(o=>o.id===validId(optionId));if(!option)throw new Error('Opção de capa não encontrada.');
     if(!p.slides.length)throw new Error('Crie o texto antes de escolher a capa.');
     if(option.variant!==undefined)await this.update(id,{styleVariant:option.variant});
-    return this.addImage(id,p.slides[0].id,Buffer.from(option.image.split(',')[1],'base64'));
+    const chosen=await this.addImage(id,p.slides[0].id,Buffer.from(option.image.split(',')[1],'base64'));
+    // Opção feita antes de a pessoa editar o texto da capa: a capa entra, mas fica para atualizar com o texto novo.
+    if(option.text===undefined||option.text===artKey(chosen.slides[0]))return chosen;
+    return this.update(id,{slides:chosen.slides.map((s,i)=>i===0?{...s,state:'outdated'}:s),status:'ready'});
   }
   media(){return structuredClone(this.data.media);}
   // Atualiza o perfil e as fotos da marca por partes, sem reenviar tudo.

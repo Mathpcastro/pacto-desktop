@@ -286,6 +286,7 @@ export default function App() {
       { id: "analytics", label: "Marca: Analytics do Instagram", hint: "Desempenho e Replicador", run: () => openBrand("analytics") },
       { id: "agents", label: "Usar o Carrossell com agentes e CLI", hint: "Claude, Gemini, Codex", run: () => openCapabilities("agents") },
       { id: "course", label: "Abrir as aulas do método", hint: "Opcional", run: () => setCourseOpen(true) },
+      { id: "suggest", label: "Sugerir uma melhoria no app", hint: "WhatsApp do suporte", run: () => request("suggestImprovement").catch(() => {}) },
       { id: "account", label: connected ? "Desconectar a conta ChatGPT" : "Conectar a conta ChatGPT", run: () => request(connected ? "disconnect" : "connect").catch(() => {}) },
       ...(state.profiles || []).filter((p) => p.id !== state.profileId).map((p) => ({ id: `profile-${p.id}`, label: `Trocar para o perfil ${p.name}`, hint: "Perfis", run: () => request("switchProfile", { id: p.id }).then(goHome).catch(() => {}) })),
     ],
@@ -357,6 +358,10 @@ export default function App() {
           <button className="opt" disabled={!state.course.length} onClick={() => (menu.setOpen(null), setCourseOpen(true))}>
             <b>Aulas do método</b>
             <small>Opcional · {state.course.length} aulas</small>
+          </button>
+          <button className="opt" onClick={() => (menu.setOpen(null), request("suggestImprovement").catch(() => {}))}>
+            <b>Sugerir melhoria</b>
+            <small>Mande sua ideia para o suporte pelo WhatsApp</small>
           </button>
         </div>
       )}
