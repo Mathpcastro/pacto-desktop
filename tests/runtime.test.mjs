@@ -173,6 +173,29 @@ test('Codex text-only planner disables native image and code-mode tools per thre
   client.request=async(method,options)=>{if(method==='thread/start'){threadOptions=options;return{thread:{id:'planner'}};}if(method==='turn/start'){setImmediate(()=>client.receive({method:'turn/completed',params:{threadId:'planner',turn:{id:'turn',status:'completed'}}}));return{turn:{id:'turn'}};}};
   await client.run({prompt:'Interpret this request',textOnly:true});assert.equal(threadOptions.config['features.image_generation'],false);assert.equal(threadOptions.config['features.code_mode_host'],false);assert.equal(threadOptions.config['features.code_mode'],false);assert.doesNotMatch(threadOptions.baseInstructions,/generatedImage|image_gen/);
 });
+test('Codex falls back to the next listed model when the account rejects the default one',async()=>{
+  const {CodexClient,isModelRejected}=await import('../core/codex.mjs');const activity=[];const client=new CodexClient({home:tmpdir(),workspace:tmpdir(),onActivity:m=>activity.push(m)});
+  const list=[{model:'gpt-old'},{model:'gpt-6.1-terra',isDefault:true},{model:'gpt-other'}];const tried=[];
+  client.request=async(method,options)=>{
+    if(method==='account/read')return{account:{planType:'plus'}};
+    if(method==='model/list')return{data:list};
+    if(method==='thread/start')return{thread:{id:'t'+tried.length}};
+    if(method==='turn/start'){tried.push(options.model);const threadId=client.active.threadId,ok=options.model!=='gpt-6.1-terra';
+      setImmediate(()=>client.receive({method:'turn/completed',params:{threadId,turn:{id:'turn',status:ok?'completed':'failed',error:ok?undefined:{message:"The 'gpt-6.1-terra' model is not supported when using Codex with a ChatGPT account. (model_not_in_accessible_catalog)"}}}}));return{turn:{id:'turn'}};}
+  };
+  await client.refreshStatus();client.start=async()=>{};client.isolation={};assert.equal(client.status.model,'gpt-6.1-terra');
+  const out=await client.run({prompt:'x',textOnly:true});
+  assert.deepEqual(tried,['gpt-6.1-terra','gpt-old']);assert.equal(out.model,'gpt-old');assert.equal(client.status.model,'gpt-old');assert.match(activity.join(' '),/gpt-6\.1-terra/);
+  await client.run({prompt:'y',textOnly:true});assert.deepEqual(tried,['gpt-6.1-terra','gpt-old','gpt-old']);
+  await client.refreshStatus();assert.equal(client.status.model,'gpt-old');
+  assert.equal(isModelRejected(new Error('O limite da sua conta foi atingido.')),false);assert.equal(isModelRejected(new Error('Operação cancelada.')),false);
+});
+test('Codex reports a clear error when the account rejects every listed model',async()=>{
+  const {CodexClient}=await import('../core/codex.mjs');const client=new CodexClient({home:tmpdir(),workspace:tmpdir()});let turns=0;
+  client.start=async()=>{};client.isolation={};client.status={account:{connected:true}};client.models=[{model:'a',isDefault:true},{model:'b'}];client.selected=client.models[0];
+  client.request=async method=>{if(method==='thread/start')return{thread:{id:'t'}};if(method==='turn/start'){turns++;throw new Error('model_not_found');}};
+  await assert.rejects(client.run({prompt:'x'}),/Nenhum modelo do Codex está liberado/);assert.equal(turns,2);
+});
 test('runtime never reports success when native image generation returns no pixels',async t=>{
   const {Runtime}=await import('../core/runtime.mjs');const {store}=await fixture(t);const p=await store.createProject({title:'A',brief:'B'});
   await store.saveProject({id:p.id,slides:[{id:'one',title:'A',body:'B',visual:'C',prompt:'D'}]});
