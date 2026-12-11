@@ -56,6 +56,9 @@ export function safeError(error){
   if(/usage.limit|rate.limit|quota|429/i.test(raw))return new Error('O limite da sua conta foi atingido. Aguarde a renovação indicada pelo ChatGPT.');
   return new Error(raw.replace(/(?:sk-[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_.-]{20,}|Bearer\s+\S+)/gi,'[oculto]').replace(/https?:\/\/\S+/g,'[endereço omitido]').slice(0,500));
 }
+export function isModelRejected(error){
+  return /model_not_found|model_not_in_accessible_catalog|model\b[^.]{0,80}\b(?:not supported|does not exist|not found|not available|not accessible)|(?:do not|don't) have access to[^.]{0,40}\bmodel/i.test(String(error?.message||error||''));
+}
 export async function extractGeneratedImage(item,workspace){
   if(item?.type!=='imageGeneration'||!['completed','succeeded','success'].includes(item.status))throw new Error(item?.failure?.type==='usageLimitExceeded'?'O limite de geração de imagens da conta foi atingido.':'A geração nativa de imagem não foi concluída.');
   let result=item.result||'';
@@ -75,7 +78,7 @@ export async function extractGeneratedImage(item,workspace){
 }
 
 export class CodexClient {
-  constructor({home,workspace,onStatus=()=>{},onActivity=()=>{}}){this.home=resolve(home);this.workspace=resolve(workspace);this.onStatus=onStatus;this.onActivity=onActivity;this.pending=new Map();this.sequence=0;this.status={account:{connected:false,label:'Conta desconectada'},models:[]};this.active=null;this.opening=null;this.loginId=null;}
+  constructor({home,workspace,onStatus=()=>{},onActivity=()=>{}}){this.home=resolve(home);this.workspace=resolve(workspace);this.onStatus=onStatus;this.onActivity=onActivity;this.pending=new Map();this.sequence=0;this.status={account:{connected:false,label:'Conta desconectada'},models:[]};this.active=null;this.opening=null;this.loginId=null;this.models=[];this.rejected=new Set();}
   async start(){if(this.child)return this.status;if(this.opening)return this.opening;this.opening=this.launch().finally(()=>{this.opening=null;});return this.opening;}
   async launch(){
     await Promise.all([mkdir(this.home,{recursive:true}),mkdir(this.workspace,{recursive:true})]);
@@ -97,7 +100,9 @@ export class CodexClient {
     const response=await this.request('account/read',{refreshToken:false});
     const models=[];let cursor;
     if(response.account){do{const page=await this.request('model/list',{includeHidden:false,limit:100,...(cursor?{cursor}:{})});models.push(...(page.data||[]));cursor=page.nextCursor;}while(cursor&&models.length<1000);}
-    const selected=models.find(m=>m.isDefault)||models[0];this.selected=selected;
+    // Padrão primeiro, depois o resto da lista; pula os que a conta já recusou nesta sessão.
+    this.models=[...models.filter(m=>m.isDefault),...models.filter(m=>!m.isDefault)];
+    const selected=this.models.find(m=>!this.rejected.has(m.model||m.id));this.selected=selected;
     this.status={account:{connected:!!response.account,label:response.account?`ChatGPT${response.account.planType?' · '+response.account.planType:''}`:'Conta desconectada'},models:models.map(m=>({id:m.model||m.id,name:m.displayName||m.model,reasoningEfforts:(m.supportedReasoningEfforts||[]).map(e=>e.reasoningEffort),defaultReasoningEffort:m.defaultReasoningEffort})),...(selected?{model:selected.model||selected.id}:{})};this.onStatus(this.status);return this.status;
   }
   async connect(openBrowser){await this.start();if(this.status.account.connected)return this.status;const login=await this.request('account/login/start',{type:'chatgpt'});if(login.type!=='chatgpt'||!login.authUrl)throw new Error('O Codex não forneceu um endereço de login.');this.loginId=login.loginId;await openBrowser(login.authUrl);return this.status;}
@@ -132,7 +137,21 @@ export class CodexClient {
       clearTimeout(a.timer);a.finish(p.turn?.status==='completed'?null:new Error(p.turn?.status==='interrupted'?'Operação cancelada.':safeError(p.turn?.error?.message||'O Codex não concluiu a operação.').message));
     }
   }
-  async run({prompt,references=[],outputSchema,timeout=15*60000,textOnly=false,locale='pt-BR'}){
+  // Quando a conta recusa o modelo (ex.: model_not_in_accessible_catalog), tenta o próximo da lista em vez de travar.
+  async run(options){
+    for(;;){
+      try{return await this.runOnce(options);}catch(error){
+        const model=this.selected?.model||this.selected?.id;
+        if(!model||!isModelRejected(error))throw error;
+        this.rejected.add(model);
+        const next=this.models.find(m=>!this.rejected.has(m.model||m.id));
+        if(!next)throw new Error('Nenhum modelo do Codex está liberado para esta conta ChatGPT. Confira o plano da conta e conecte de novo.');
+        this.selected=next;this.status={...this.status,model:next.model||next.id};this.onStatus(this.status);
+        this.onActivity(`A conta não libera o modelo ${model}. Tentando com ${next.model||next.id}…`);
+      }
+    }
+  }
+  async runOnce({prompt,references=[],outputSchema,timeout=15*60000,textOnly=false,locale='pt-BR'}){
     if(this.active)throw new Error('Já existe uma operação em andamento.');
     const a={text:[],images:[],cancelled:false};this.active=a;
     try{
