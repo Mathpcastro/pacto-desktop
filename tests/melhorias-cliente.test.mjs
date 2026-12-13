@@ -72,7 +72,7 @@ test("ao atualizar um card editado, a arte com IA recebe o texto novo e o aviso 
   const done = await store.addImage(p.id, "two", png);
   await store.saveProject({ id: p.id, slides: done.slides.map((s) => (s.id === "two" ? { ...s, title: "Título que eu escrevi" } : s)) });
   const calls = [];
-  const runtime = new Runtime({ store, knowledge, codex: { status: { account: { connected: true } }, run: async (o) => { calls.push(o); return { images: [png] }; }, cancel: async () => {} } });
+  const runtime = new Runtime({ store, knowledge, codex: { status: { account: { connected: true } }, run: async (o) => { if (o.textOnly) return { text: '{"cards":[]}' }; calls.push(o); return { images: [png] }; }, cancel: async () => {} } });
   await runtime.request("generateSlides", { id: p.id });
   await settle(runtime);
   assert.equal(calls.length, 1, "só o card editado é refeito");

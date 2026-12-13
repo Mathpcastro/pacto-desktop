@@ -849,3 +849,17 @@
   .cli-copy-block pre code { overflow-wrap: anywhere; }
   .cli-copy-block .hint { flex-basis: 100%; }
 }
+
+/* Personagens da marca e aviso de leitura no celular. */
+@layer studio {
+  .tile.character .pic { aspect-ratio: 1; display: grid; place-items: center; color: var(--muted); }
+  .tile.character .hint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .character-edit { display: flex; gap: 16px; align-items: flex-start; }
+  .character-edit .pic { width: 120px; aspect-ratio: 1; flex: none; border-radius: 10px; border: 1px solid var(--line); overflow: hidden; background: var(--sunk); display: grid; place-items: center; color: var(--muted); }
+  .character-edit .pic img { width: 100%; height: 100%; object-fit: cover; }
+  .character-fields { flex: 1; display: grid; gap: 10px; min-width: 0; }
+  .thumb .flag.warn { inset: 3px 3px auto auto; background: var(--danger); }
+  .legibility-alert { border: 1px solid var(--danger); border-radius: var(--radius-sm); padding: 10px 12px; display: grid; gap: 8px; }
+  .legibility-alert b { color: var(--danger); }
+  .cover-opt .warn { color: var(--danger); font-size: var(--t-xs); }
+}

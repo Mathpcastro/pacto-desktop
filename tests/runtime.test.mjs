@@ -223,7 +223,7 @@ test('missing-context conversation leaves a new project as an editable draft',as
 test('generate remaining slides preserves completed art and only spends a call on missing images',async t=>{
   const {Runtime}=await import('../core/runtime.mjs');const {store}=await fixture(t);const p=await store.createProject({title:'A',brief:'B'});
   await store.saveProject({id:p.id,slides:[{id:'one',title:'Capa aprovada',body:'B',visual:'C',prompt:'D'},{id:'two',title:'Segundo',body:'B',visual:'C',prompt:'D'}]});await store.addImage(p.id,'one',png);const original=store.get(p.id).slides[0];const calls=[];
-  const runtime=new Runtime({store,codex:{status:{account:{connected:true}},run:async options=>{calls.push(options);return {images:[png]};}},knowledge:{method:'Método',lessons:[]}});
+  const runtime=new Runtime({store,codex:{status:{account:{connected:true}},run:async options=>{if(options.textOnly)return {text:'{"cards":[]}'};calls.push(options);return {images:[png]};}},knowledge:{method:'Método',lessons:[]}});
   await store.update(p.id,{textApproved:true});await runtime.request('generateSlides',{id:p.id});for(let i=0;i<100&&runtime.job;i++)await new Promise(r=>setTimeout(r,5));
   assert.equal(calls.length,1);assert.match(calls[0].prompt,/Título: Segundo/);assert.deepEqual(store.get(p.id).slides[0],original);assert.equal(store.get(p.id).status,'complete');
 });
