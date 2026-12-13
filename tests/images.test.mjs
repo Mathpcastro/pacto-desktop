@@ -76,6 +76,8 @@ test("resize during art waits for cancellation, adapts ids and generates only pe
         oldArt.resolve({ images: [pixel(220)] });
       },
       run: async (options) => {
+        // A conferência de leitura (só texto) não conta como geração de arte.
+        if (options.textOnly) return { text: '{"cards":[]}' };
         prompts.push(options.prompt);
         runs += 1;
         if (runs === 1) return oldArt.promise;
@@ -415,7 +417,7 @@ test("AI art puts the card image first among the brand references, with a legend
   await store.addImage(p.id, "one", png);
   await store.update(p.id, { textApproved: true });
   const calls = [];
-  const runtime = new Runtime({ store, knowledge, codex: { status: { account: { connected: true } }, run: async (o) => { calls.push(o); return { images: [png] }; } } });
+  const runtime = new Runtime({ store, knowledge, codex: { status: { account: { connected: true } }, run: async (o) => { if (o.textOnly) return { text: '{"cards":[]}' }; calls.push(o); return { images: [png] }; } } });
   await runtime.request("generateSlides", { id: p.id });
   await settle(runtime);
   assert.equal(calls.length, 1);

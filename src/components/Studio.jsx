@@ -743,6 +743,7 @@ export default function Studio({ project, state, request, pending, activity, onB
                         <img src={o.image} alt={`Opção de capa ${i + 1}`} />
                       </span>
                       {`Opção ${i + 1}`}
+                      {o.legibility?.ok === false && <span className="warn" title={o.legibility.problem}>Texto difícil de ler</span>}
                     </button>
                   ))}
                   {busy && project.status === "generating" && (
@@ -808,6 +809,7 @@ export default function Studio({ project, state, request, pending, activity, onB
                   <button className={`stage-frame ${frameClass}`} aria-label={`Editar ${unit} ${cur + 1}`} onClick={() => setSel(cur)}>
                     {preview(cur)}
                     {!doc && curSlide?.state === "outdated" && <span className="chip accent stage-badge">{ugc ? "Card desatualizado" : "Texto mudou · atualizar"}</span>}
+                    {!doc && curSlide?.state !== "outdated" && curSlide?.legibility?.ok === false && <span className="chip accent stage-badge">Texto difícil de ler no celular</span>}
                   </button>
                   <button className="nav-arrow" aria-label="Próximo" disabled={cur === slides.length - 1} onClick={() => step(1)}>
                     <ChevronRight size={18} />
@@ -820,6 +822,7 @@ export default function Studio({ project, state, request, pending, activity, onB
                         <span className={`mini ${frameClass}`}>
                           {doc ? preview(i) : s.image ? <img src={s.image} alt="" /> : s.state === "generating" ? <Spinner /> : <span className="hint">{i + 1}</span>}
                           {!doc && s.state === "outdated" && <i className="flag" />}
+                          {!doc && s.state !== "outdated" && s.legibility?.ok === false && <i className="flag warn" title="Texto difícil de ler no celular" />}
                         </span>
                         {i === 0 ? "Capa" : i + 1}
                       </button>
@@ -1081,6 +1084,23 @@ export default function Studio({ project, state, request, pending, activity, onB
                     </button>
                   </div>
                   <div className="side-body">
+                    {!doc && view === "carrossel" && project.style === "ia" && selectedSlide?.image && selectedSlide.state !== "outdated" && selectedSlide.legibility?.ok === false && (
+                      <div className="fld legibility-alert" role="alert">
+                        <b>Texto difícil de ler no celular</b>
+                        <span data-user-text>{selectedSlide.legibility.problem}</span>
+                        {selectedSlide.legibility.fix && <small data-user-text>Sugestão: {selectedSlide.legibility.fix}</small>}
+                        <button
+                          className="btn small"
+                          disabled={busy || !connected}
+                          onClick={async () => {
+                            if (dirty) await save();
+                            infer("generateSlides", { slideId: selectedSlide.id, fix: { problems: ["Texto difícil de ler"], note: selectedSlide.legibility.fix || selectedSlide.legibility.problem } });
+                          }}
+                        >
+                          <WandSparkles size={14} /> Corrigir a leitura
+                        </button>
+                      </div>
+                    )}
                     {doc && (
                       <label className="fld">
                         <span>Tipo de página</span>

@@ -97,6 +97,13 @@ Ações do runtime disponíveis no preload e no controle local
 | `generatePersonaAnchor` | `{profileId?, persona}` | Prévia `{anchor}` no app. Envie a âncora para `savePersona` ao confirmar |
 | `generatePersonaAnchor` | `{profileId?, personaId}` | Lista e avisos após gerar a âncora que falta |
 | `generateUgcScene` | `{profileId?, projectId, slideId}` | Projeto com a foto da cena atualizada |
+| `saveCharacter` | `{profileId?, character}` | Estado e `character` salvo. Personagem fixo da marca: `{id?, nome, descricao?, image?, personaId?, ativo?}`, até 4 |
+| `deleteCharacter` | `{profileId?, id}` | Estado sem o personagem |
+| `generateCharacterImage` | `{profileId?, character}` ou `{profileId?, id}` | Prévia `{image}` (rascunho) ou estado com a imagem salva no personagem |
+
+Personagens fixos entram só nos carrosséis com arte por IA. O plano recebe o elenco ativo e cita o nome do personagem no `visual` dos cards em que ele aparece; nesses cards, a imagem dele vai como referência da arte. Com `personaId`, o personagem é um avatar UGC e usa a foto-âncora atual dele. Apagar a persona apaga o personagem ligado a ela.
+
+Depois de gerar cards ou opções de capa com IA, o app confere a leitura no celular e grava `legibility: {ok, problem, fix}` no card ou na opção. Conferência que falha não marca nada. Nova arte no card apaga a marca antiga.
 
 Para salvar uma persona, o único campo obrigatório é `nome`. `idade`, `genero`, `etnia`, `cabelo`, `olhos`, `marcaFixa`, `porte`, `estilo`, `cenario`, `nicho`, `instagram` e `anchor` são opcionais. A persona salva inclui `id`, `anchorHash`, `keepBlock`, `createdAt` e `updatedAt`. O store guarda a foto original em blob e preenche o bloco MANTER para registros anteriores à biblioteca. O runtime calcula dHash para PNG RGB/RGBA de 8 bits. Nos demais formatos aceita o hash de 16 dígitos hexadecimais em `anchorHash` ou usa o decodificador do Electron. O aviso por imagem usa distância de Hamming de até 10. O aviso por atributos exige gênero e aparência preenchidos e iguais após normalização, idades com diferença de até quatro anos e soma de similaridade por tokens de cabelo, roupa e cenário de pelo menos 2 em 3. Um aviso contém `a`, `b` e `motivo`, com os IDs, nomes e perfis das duas personas.
 

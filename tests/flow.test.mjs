@@ -19,7 +19,7 @@ test('text must be approved, then a cover chosen among options, before the rest 
   const store = await fixture(t); const p = await store.createProject({title:'A',brief:'B'});
   await store.saveProject({id:p.id,slides:[{id:'one',role:'Capa',title:'Capa forte',body:'',emphasis:'forte',visual:'Cena',prompt:''},{id:'two',role:'Item 1',title:'Item',body:'Texto final',emphasis:'',visual:'Cena',prompt:''}]});
   const calls = [];
-  const runtime = new Runtime({store,knowledge:{method:'M',lessons:[]},codex:{status:{account:{connected:true}},cancel:async()=>{},run:async o=>{calls.push(o);return {images:[png]};}}});
+  const runtime = new Runtime({store,knowledge:{method:'M',lessons:[]},codex:{status:{account:{connected:true}},cancel:async()=>{},run:async o=>{if(o.textOnly)return {text:'{"cards":[]}'};calls.push(o);return {images:[png]};}}});
   await assert.rejects(runtime.request('generateCovers',{id:p.id,count:3}),/Aprove o texto/);
   await assert.rejects(runtime.request('generateSlides',{id:p.id}),/Aprove o texto/);
   await runtime.request('approveText',{id:p.id});

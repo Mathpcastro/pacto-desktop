@@ -121,6 +121,7 @@ const fields=['brand','product','audience','problem','promise','offer','cta','pr
 // Documentos aprovados nas entrevistas do curso (Aula 02 e Aula 05).
 const documents=['brandContext','designKit'];
 export const INTERVIEWS=['brand','design'];
+export const CHARACTER_LIMIT=4;
 const emptyInterview=()=>({messages:[],document:'',brandName:''});
 // Campos de texto do card. Mudar o que aparece na arte deixa a imagem desatualizada.
 const slideText=['role','title','body','emphasis','visual','prompt','photo','layout','asset'];
@@ -153,7 +154,7 @@ export const FEEDBACK_AREAS=['texto','visual','geral'];
 const emptyInstagram=()=>({defaults:[]});
 export class Store {
   // language: idioma da tela só para uma biblioteca nova (sem state.json nem cópia); quem já tem biblioteca não muda.
-  constructor(root,{language}={}){this.root=resolve(root);this.blobs=new Map();this.initialLanguage=language==='es'?'es':null;this.data={profile:null,personas:[],activePersonaId:null,projects:[],ideas:[],media:emptyMedia(),feedback:[],instagram:emptyInstagram(),settings:defaultSettings(),onboarding:{brand:emptyInterview(),design:emptyInterview()}};this.queue=Promise.resolve();}
+  constructor(root,{language}={}){this.root=resolve(root);this.blobs=new Map();this.initialLanguage=language==='es'?'es':null;this.data={profile:null,personas:[],activePersonaId:null,characters:[],projects:[],ideas:[],media:emptyMedia(),feedback:[],instagram:emptyInstagram(),settings:defaultSettings(),onboarding:{brand:emptyInterview(),design:emptyInterview()}};this.queue=Promise.resolve();}
   async init(){
     await mkdir(join(this.root,'images'),{recursive:true});await mkdir(join(this.root,BLOB_DIR),{recursive:true});
     const file=join(this.root,'state.json');
@@ -173,6 +174,7 @@ export class Store {
     }catch(cause){throw new Error('A biblioteca local não pôde ser lida. Seus arquivos foram preservados.',{cause});}
     await this.loadBlobs();
     if(!Array.isArray(this.data.personas))this.data.personas=[];
+    if(!Array.isArray(this.data.characters))this.data.characters=[];
     for(const persona of this.data.personas)if(!persona.keepBlock)persona.keepBlock=keepBlock(persona);
     if(!this.data.personas.some(p=>p.id===this.data.activePersonaId))this.data.activePersonaId=null;
     this.data.onboarding={brand:emptyInterview(),design:emptyInterview(),...this.data.onboarding};
@@ -307,9 +309,45 @@ export class Store {
   async deletePersona(selector){
     const {id}=this.persona(selector);
     this.data.personas=this.data.personas.filter(p=>p.id!==id);
+    this.data.characters=this.data.characters.filter(c=>c.personaId!==id);
     if(this.data.activePersonaId===id)this.data.activePersonaId=null;
     if(this.data.media.avatarPersonaId===id)this.data.media={...this.data.media,avatar:'',avatarPersonaId:null};
     await this.persist();
+  }
+  // Personagens fixos da marca: mascote ou desenho com imagem própria, ou um avatar UGC já salvo (usa a foto-âncora dele).
+  characters(){return structuredClone(this.data.characters);}
+  async saveCharacter(input){
+    if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Personagem inválido.');
+    const old=input.id?this.data.characters.find(c=>c.id===validId(input.id)):null;
+    if(input.id&&!old)throw new Error('Personagem não encontrado.');
+    if(!old&&this.data.characters.length>=CHARACTER_LIMIT)throw new Error('Use até 4 personagens por marca.');
+    const personaId=input.personaId!==undefined?String(input.personaId||''):old?.personaId||'';
+    const persona=personaId?findPersona(this.data.personas,personaId):null;
+    if(persona&&!persona.anchor)throw new Error('Gere ou envie a foto-âncora do avatar antes de usá-lo como personagem.');
+    if(persona&&this.data.characters.some(c=>c.personaId===persona.id&&c.id!==old?.id))throw new Error('Este avatar já é um personagem da marca.');
+    const nome=text(String(input.nome??old?.nome??persona?.nome??''),60).trim();
+    if(!nome)throw new Error('Dê um nome ao personagem.');
+    const descricao=text(String(input.descricao??old?.descricao??''),600).trim();
+    let image=persona?'':(input.image!==undefined?String(input.image||''):old?.image||'');
+    if(image)image=validateReference({name:nome,dataUrl:image}).dataUrl;
+    if(!persona&&!descricao&&!image)throw new Error('Descreva o personagem ou envie uma imagem dele.');
+    const now=new Date().toISOString();
+    const character={id:old?.id||randomUUID(),nome,descricao,image,personaId:persona?.id||'',ativo:input.ativo!==undefined?input.ativo!==false:old?.ativo??true,createdAt:old?.createdAt||now,updatedAt:now};
+    this.data.characters=old?this.data.characters.map(c=>c.id===old.id?character:c):[...this.data.characters,character];
+    await this.persist();return structuredClone(character);
+  }
+  async deleteCharacter(id){
+    const key=validId(id);if(!this.data.characters.some(c=>c.id===key))throw new Error('Personagem não encontrado.');
+    this.data.characters=this.data.characters.filter(c=>c.id!==key);await this.persist();
+  }
+  // Elenco que entra nas gerações: só os ativos, com a imagem resolvida (avatar UGC usa a foto-âncora atual).
+  castForArt(){
+    return this.data.characters.filter(c=>c.ativo!==false).map(c=>{
+      const persona=c.personaId?this.data.personas.find(p=>p.id===c.personaId):null;
+      if(c.personaId&&!persona?.anchor)return null;
+      const look=persona?[persona.idade&&`${persona.idade} anos`,persona.genero,persona.etnia,persona.cabelo,persona.olhos,persona.marcaFixa,persona.porte,persona.estilo&&`roupa ${persona.estilo}`].filter(Boolean).join(', '):'';
+      return {id:c.id,nome:c.nome,descricao:[c.descricao,look].filter(Boolean).join('. '),image:persona?.anchor||c.image||'',avatar:Boolean(persona)};
+    }).filter(Boolean);
   }
   async saveProfile(profile){
     if(!profile||typeof profile!=='object'||Array.isArray(profile))throw new Error('Perfil inválido.');
@@ -411,7 +449,7 @@ export class Store {
       if(s.scene!==undefined&&s.scene!==null&&s.scene!=='')result.scene=validateScene(s.scene);
       if(s.product===true)result.product=true;
       if(result.layout&&!LAYOUTS.includes(result.layout))result.layout='text';
-      if(old?.image){result.image=old.image;result.versions=old.versions;result.state=(artText.some(k=>result[k]!==(old[k]??''))||(look==='ugc'&&(result.role!==old.role||Boolean(result.product)!==Boolean(old.product))))?'outdated':old.state;}
+      if(old?.image){result.image=old.image;result.versions=old.versions;if(old.legibility)result.legibility=old.legibility;result.state=(artText.some(k=>result[k]!==(old[k]??''))||(look==='ugc'&&(result.role!==old.role||Boolean(result.product)!==Boolean(old.product))))?'outdated':old.state;}
       return result;
     });
   }
@@ -428,7 +466,8 @@ export class Store {
     const p=this.get(id),option=(p.coverOptions||[]).find(o=>o.id===validId(optionId));if(!option)throw new Error('Opção de capa não encontrada.');
     if(!p.slides.length)throw new Error('Crie o texto antes de escolher a capa.');
     if(option.variant!==undefined)await this.update(id,{styleVariant:option.variant});
-    const chosen=await this.addImage(id,p.slides[0].id,Buffer.from(option.image.split(',')[1],'base64'));
+    let chosen=await this.addImage(id,p.slides[0].id,Buffer.from(option.image.split(',')[1],'base64'));
+    if(option.legibility)chosen=await this.update(id,{slides:chosen.slides.map((s,i)=>i===0?{...s,legibility:option.legibility}:s)});
     // Opção feita antes de a pessoa editar o texto da capa: a capa entra, mas fica para atualizar com o texto novo.
     if(option.text===undefined||option.text===artKey(chosen.slides[0]))return chosen;
     return this.update(id,{slides:chosen.slides.map((s,i)=>i===0?{...s,state:'outdated'}:s),status:'ready'});
@@ -481,7 +520,7 @@ export class Store {
     const p=this.get(id),slide=p.slides.find(s=>s.id===slideId);
     if(!slide){await unlink(join(this.root,'images',file)).catch(()=>{});throw new Error('Slide não encontrado.');}
     const image=`data:image/png;base64,${bytes.toString('base64')}`;
-    slide.versions=[...(slide.versions||[]),{file,createdAt:new Date().toISOString()}];slide.image=image;slide.state='complete';
+    slide.versions=[...(slide.versions||[]),{file,createdAt:new Date().toISOString()}];slide.image=image;slide.state='complete';delete slide.legibility;
     return this.update(id,{slides:p.slides});
   }
   // A mesma lista de arquivos serve ao ZIP, ao celular e à pasta do Google Drive.

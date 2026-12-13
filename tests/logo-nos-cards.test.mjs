@@ -23,7 +23,7 @@ async function setup(t, media = {}) {
   const calls = [], renders = [];
   const runtime = new Runtime({
     store, knowledge,
-    codex: { status: { account: { connected: true } }, run: async (o) => { calls.push(o); return { images: [png] }; }, cancel: async () => {} },
+    codex: { status: { account: { connected: true } }, run: async (o) => { if (o.textOnly) return { text: '{"cards":[]}' }; calls.push(o); return { images: [png] }; }, cancel: async () => {} },
     dialogs: { render: { png: async (html, size) => { renders.push({ html, size }); return png; } } },
   });
   return { store, runtime, p, calls, renders };
