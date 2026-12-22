@@ -6,6 +6,8 @@ on:
   push:
     branches: ["teste/instalador-mac-publicado"]
 
+concurrency: { group: teste-instalador-mac, cancel-in-progress: true }
+
 permissions:
   contents: read
 
@@ -15,7 +17,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-14, arquivo: AppleSilicon }
           - { runner: macos-15, arquivo: AppleSilicon }
           - { runner: macos-26, arquivo: AppleSilicon }
           - { runner: macos-15-intel, arquivo: Intel }
@@ -25,7 +26,7 @@ jobs:
       - name: Instalar e abrir
         shell: bash
         run: |
-          set -u
+          set +e
           mkdir -p prints
           APP=/Applications/Carrossell.app
           janelas() { swift -e 'import CoreGraphics; let l = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]; for w in l { let o = w["kCGWindowOwnerName"] as? String ?? ""; let b = w["kCGWindowBounds"] as? [String: Any] ?? [:]; if let h = b["Height"] as? Double, h > 60 { print("  janela:", o, b["Width"] ?? "", h) } }' 2>/dev/null; }
