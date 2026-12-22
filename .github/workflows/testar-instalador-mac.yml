@@ -21,7 +21,7 @@ jobs:
           - { runner: macos-26, arquivo: AppleSilicon }
           - { runner: macos-15-intel, arquivo: Intel }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - name: Instalar e abrir
         shell: bash
@@ -43,12 +43,12 @@ jobs:
           codesign --verify --deep --strict $APP && echo "assinatura integra"
           spctl -a -vv $APP 2>&1
           echo "--- ANTES do comando"
-          open $APP; echo "open: $?"; sleep 12
+          (open $APP; echo "open: $?") & sleep 12
           echo "rodando: $(rodando)"; janelas; screencapture -x prints/antes.png
-          pkill -x CoreServicesUIAgent; pkill -f "$APP"; sleep 3
+          pkill -x open; pkill -x CoreServicesUIAgent; pkill -f "$APP"; sleep 3
           echo "--- DEPOIS do comando"
           xattr -cr $APP; echo "xattr: $?"
-          open $APP; echo "open: $?"; sleep 20
+          (open $APP; echo "open: $?") & sleep 20
           echo "rodando: $(rodando)"; janelas; screencapture -x prints/depois.png
           test "$(rodando)" = sim
       - uses: actions/upload-artifact@v4
