@@ -20,7 +20,6 @@ jobs:
         mac:
           - { runner: macos-15, arquivo: AppleSilicon }
           - { runner: macos-26, arquivo: AppleSilicon }
-          - { runner: macos-15-intel, arquivo: Intel }
     runs-on: ${{ matrix.mac.runner }}
     timeout-minutes: 5
     steps:
