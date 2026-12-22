@@ -16,11 +16,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
+        cenario: [aviso, comando]
+        mac:
           - { runner: macos-15, arquivo: AppleSilicon }
           - { runner: macos-26, arquivo: AppleSilicon }
           - { runner: macos-15-intel, arquivo: Intel }
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.mac.runner }}
     timeout-minutes: 5
     steps:
       - name: Instalar e abrir
@@ -33,7 +34,7 @@ jobs:
           rodando() { pgrep -f "$APP/Contents/MacOS/Carrossell" >/dev/null && echo sim || echo nao; }
           sw_vers; uname -m
           sudo spctl --global-enable 2>&1; spctl --status
-          curl -fsSL -o ~/Downloads/Carrossell.dmg "https://github.com/Mathpcastro/pacto-releases/releases/latest/download/Carrossell-Mac-${{ matrix.arquivo }}.dmg"
+          curl -fsSL -o ~/Downloads/Carrossell.dmg "https://github.com/Mathpcastro/pacto-releases/releases/latest/download/Carrossell-Mac-${{ matrix.mac.arquivo }}.dmg"
           Q="0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)"
           xattr -w com.apple.quarantine "$Q" ~/Downloads/Carrossell.dmg
           VOL=$(hdiutil attach -nobrowse ~/Downloads/Carrossell.dmg | grep -o '/Volumes/.*' | tail -1); echo "volume: $VOL"
@@ -42,15 +43,17 @@ jobs:
           echo "quarentena: $(xattr -p com.apple.quarantine $APP)"
           codesign --verify --deep --strict $APP && echo "assinatura integra"
           spctl -a -vv $APP 2>&1
-          echo "--- ANTES do comando"
-          (open $APP; echo "open: $?") & sleep 12
-          echo "rodando: $(rodando)"; janelas; screencapture -x prints/antes.png
-          pkill -x open; pkill -x CoreServicesUIAgent; pkill -f "$APP"; sleep 3
-          echo "--- DEPOIS do comando"
-          xattr -cr $APP; echo "xattr: $?"
-          (open $APP; echo "open: $?") & sleep 20
-          echo "rodando: $(rodando)"; janelas; screencapture -x prints/depois.png
-          test "$(rodando)" = sim
+          if [ "${{ matrix.cenario }}" = aviso ]; then
+            echo "--- SEM o comando"
+            (open $APP; echo "open: $?") & sleep 12
+          else
+            echo "--- COM o comando"
+            xattr -cr $APP; echo "xattr: $?"
+            (open $APP; echo "open: $?") & sleep 25
+          fi
+          R=$(rodando); echo "rodando: $R"; janelas; screencapture -x prints/${{ matrix.cenario }}.png
+          pkill -x open; pkill -f "$APP"
+          if [ "${{ matrix.cenario }}" = aviso ]; then test "$R" = nao; else test "$R" = sim; fi
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "prints-${{ matrix.runner }}", path: prints, retention-days: 1 }
+        with: { name: "prints-${{ matrix.mac.runner }}-${{ matrix.cenario }}", path: prints, retention-days: 1 }
